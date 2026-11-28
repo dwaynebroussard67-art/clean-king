@@ -17,7 +17,7 @@ async function buildStoreRpc(keyring) {
     if (name === 'get_org_data_key') return [{ wrapped_dek: wrapped, kek_version: kekVersion, version: 1 }];
     if (name === 'store_sensitive_item') return 'item-uuid-123';
     if (name === 'vault_reveal') return [{ ciphertext: 'v2.1.AAAA.AAAA.AAAA', subject_key: 'owner', field_key: 'owner_ssn' }];
-    if (name === 'vault_delete') return [{ ok: true }];
+    if (name === 'vault_delete') return true;
     return null;
   };
   return { rpc, rpcCalls, dek };
@@ -67,7 +67,7 @@ test('deleteSensitiveItem calls vault_delete RPC', async () => {
   const rpcCalls = [];
   const rpc = async (name, args) => {
     rpcCalls.push({ name, args });
-    if (name === 'vault_delete') return [{ ok: true }];
+    if (name === 'vault_delete') return true;
     return null;
   };
 

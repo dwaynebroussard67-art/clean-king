@@ -1,7 +1,7 @@
 import { headers } from 'next/headers';
 import IntakePage from '../public/intake-page';
 import { adminClient, intakeConfig, referralsEnabled } from '../../lib/server/supabase';
-import { hiringIntakeConfig } from '../../lib/hiring-config.mjs';
+import { hiringIntakeConfig,privateHiringSelected } from '../../lib/hiring-config.mjs';
 
 export const dynamic = 'force-dynamic';
 export const metadata = { title: 'Crew application' };
@@ -17,5 +17,5 @@ export default async function Apply({ searchParams }) {
     } catch { /* A missing migration, suspended business or provider outage must not advertise an open form. */ }
   }
   return <IntakePage key={lang} kind="application" initialLang={lang} liveHiring={live} hiringContact={live ? config.contact : undefined}
-    referralsEnabled={!live && referralsEnabled()} siteKey={live ? config.siteKey : intakeConfig()?.siteKey || null} />;
+    referralsEnabled={!live && referralsEnabled()} siteKey={live ? config.siteKey : privateHiringSelected(process.env) ? null : intakeConfig()?.siteKey || null} />;
 }

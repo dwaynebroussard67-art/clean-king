@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createHiringHandler } from '../lib/server/hiring-handler.mjs';
 import { hiringReviewConfig, hiringIntakeConfig } from '../lib/hiring-config.mjs';
-import { developmentIntakeConfig, developmentLoginEnabled } from '../lib/auth-config.mjs';
+import { intakeConfigFrom, emailLoginEnabled } from '../lib/auth-config.mjs';
 
 const host = 'lcj.example.test', origin = `https://${host}`;
 const env = { NODE_ENV: 'production', VERCEL_ENV: 'production', APP_ORIGIN: origin,
@@ -30,8 +30,8 @@ test('production hiring is opt-in, canonical, and independent of all demo switch
   assert.ok(hiringReviewConfig({...env,NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY:legacyKey('anon')},host));
   for (const key of ['sb_secret_fixture',legacyKey('service_role')]) assert.equal(hiringReviewConfig({...env,NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY:key},host),null);
   assert.ok(hiringReviewConfig({...env, HIRING_APPLICATIONS_ENABLED:'false', SUPABASE_SERVICE_ROLE_KEY: ''},host));
-  assert.equal(developmentLoginEnabled({...env,OWNER_EMAIL_LINK_ENABLED:'true'}),false);
-  assert.equal(developmentIntakeConfig({...env,INTAKE_ENABLED:'true'}),null);
+  assert.equal(emailLoginEnabled(env),false);
+  assert.equal(intakeConfigFrom(env),null);
 });
 
 test('only a same-origin, validated, verified crew application reaches the hiring RPC', async () => {

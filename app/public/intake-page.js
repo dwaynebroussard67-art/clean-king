@@ -23,7 +23,7 @@ export default function IntakePage({ kind, initialLang, siteKey, liveHiring = fa
       <div className="public-main">
         <a className="lcj-form-back" href={publicPath('/', lang)}><ArrowLeft size={14} aria-hidden="true" />{es ? 'Volver al inicio' : 'Back to home'}</a>
         <IntakeForm liveHiring={liveHiring} hiringContact={hiringContact} kind={kind} siteKey={siteKey} referralsEnabled={referralsEnabled} lang={lang} />
-        {quote && !siteKey && <QuotePlanner lang={lang} key={lang} />}
+        {quote && !siteKey && <QuotePlanner publicPage lang={lang} key={lang} />}
       </div>
     </main>
   </div>;

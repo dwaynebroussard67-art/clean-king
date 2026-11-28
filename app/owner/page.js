@@ -1,3 +1,5 @@
+import {ownerOrganizations,selectedOrganization} from '../../lib/server/organization.mjs';
+import Bi from './bi';
 import { redirect } from 'next/navigation';
 import Link from 'next/link';
 import BubblesWidget from '../public/bubbles-widget';
@@ -8,9 +10,8 @@ import { beforeFilter, decodeCursor, encodeCursor, ownerPageLink } from '../../l
 
 export const dynamic = 'force-dynamic';
 
-function Bi({ en, es }) { return <>{en} / {es}</>; }
-function Action({ type, id, field, value, children }) {
-  return <form action={updateIntake}><input type="hidden" name="type" value={type}/><input type="hidden" name="id" value={id}/><input type="hidden" name="field" value={field}/><input type="hidden" name="value" value={value}/><button className="btn light small">{children}</button></form>;
+function Action({ org, type, id, field, value, children }) {
+  return <form action={updateIntake}><input type="hidden" name="org" value={org}/><input type="hidden" name="type" value={type}/><input type="hidden" name="id" value={id}/><input type="hidden" name="field" value={field}/><input type="hidden" name="value" value={value}/><button className="btn light small">{children}</button></form>;
 }
 // Server-rendered GET form: no client JS required to switch franchises.
 function OrgSwitcher({ orgs, selectedId }) {
@@ -30,22 +31,10 @@ export default async function Owner({ searchParams }) {
   const { data: { user } = {}, error } = await client.auth.getUser();
   if (error || !user) redirect('/owner/login');
   // Multi-franchise: fetch the owner's organizations and the current selection.
-  const { data: memberships, error: mError } = await client
-    .from('owner_memberships').select('organization_id, role')
-    .eq('user_id', user.id);
-  if (mError || !memberships || memberships.length === 0) return <div className="public-page"><PublicHeader/><main className="public-main"><div className="public-card"><h1><Bi en="Access not approved." es="Acceso no aprobado."/></h1><p className="public-intro"><Bi en="This account is not an approved owner account." es="Esta cuenta no está aprobada como cuenta del propietario."/></p><form action={signOut}><button className="btn light"><Bi en="Sign out" es="Cerrar sesión"/></button></form></div></main></div>;
-
-  const orgIds = memberships.map((m) => m.organization_id);
-  const { data: orgs } = await client
-    .from('organizations').select('id, name, slug, status')
-    .in('id', orgIds);
-  if (!orgs || orgs.length === 0) return <div className="public-page"><PublicHeader/><main className="public-main"><div className="public-card"><h1><Bi en="No businesses found." es="No se encontraron empresas."/></h1><form action={signOut}><button className="btn light"><Bi en="Sign out" es="Cerrar sesión"/></button></form></div></main></div>;
-
-  const params = await searchParams;
-  const requestedOrg = typeof params.org === 'string' ? params.org : null;
-  const selectedOrgId = requestedOrg && orgIds.includes(requestedOrg) && orgs.some((o) => o.id === requestedOrg)
-    ? requestedOrg
-    : (orgs.find((o) => o.status === 'active') ?? orgs[0]).id;
+  const orgs=await ownerOrganizations(client,user);
+  const params=await searchParams,requestedOrg=params.org??null;
+  const selectedOrgId=selectedOrganization(orgs,requestedOrg);
+  if(!selectedOrgId)return <main className="public-main"><h1><Bi en="Access not approved." es="Acceso no aprobado."/></h1><form action={signOut}><button className="btn light"><Bi en="Sign out" es="Cerrar sesión"/></button></form></main>;
   const selectedOrg = orgs.find((o) => o.id === selectedOrgId);
   const appCursor = decodeCursor(params.apps), leadCursor = decodeCursor(params.leads);
   const invalidCursor = (params.apps && !appCursor) || (params.leads && !leadCursor);
@@ -65,7 +54,7 @@ export default async function Owner({ searchParams }) {
   if (apps.data) apps.data = apps.data.slice(0, pageSize);
   if (leads.data) leads.data = leads.data.slice(0, pageSize);
   function pageLink(kind, cursor) {
-    return ownerPageLink(kind, cursor, appCursor ? params.apps : null, leadCursor ? params.leads : null);
+    const url=new URL(ownerPageLink(kind,cursor,appCursor?params.apps:null,leadCursor?params.leads:null),'https://links.invalid');url.searchParams.set('org',selectedOrgId);return url.pathname+url.search;
   }
 
   const notifications = apps.data?.length
@@ -74,6 +63,8 @@ export default async function Owner({ searchParams }) {
       .in('applicant_id', apps.data.map((a) => a.id))
     : { data: [], error: null };
   const notificationByApplicant = new Map((notifications.data || []).map((n) => [n.applicant_id, n]));
+  const quoteNotifications=leads.data?.length?await client.from('application_notifications').select('lead_id,status,attempts').eq('organization_id',selectedOrgId).in('lead_id',leads.data.map(l=>l.id)):{data:[]};
+  const byLead=new Map((quoteNotifications.data||[]).map(n=>[n.lead_id,n]));
   const referrals = apps.data?.length
     ? await client.from('referral_attributions').select('application_id,employee_id,attributed_at')
       .eq('organization_id', selectedOrgId)
@@ -92,15 +83,17 @@ export default async function Owner({ searchParams }) {
       .in('onboarding_id', onboarding.data.map((o) => o.id))
     : { data: [], error: null };
 
-  return <div className="public-page"><PublicHeader/><BubblesWidget/><main className="owner-main">
+  return <div className="public-page"><PublicHeader/>{process.env.OWNER_ASSISTANT_ENABLED==='true'&&<BubblesWidget org={selectedOrgId}/>}<main className="owner-main">
     <div className="owner-heading"><div>
-      <div className="mini-label"><Bi en="OWNER WORKSPACE · DEVELOPMENT ACCESS" es="ESPACIO DEL PROPIETARIO · ACCESO DE DESARROLLO"/></div>
+      <div className="mini-label"><Bi en="OWNER WORKSPACE" es="ESPACIO DEL PROPIETARIO"/></div>
       {orgs.length > 1 && <OrgSwitcher orgs={orgs} selectedId={selectedOrgId}/>}
       <h1><Bi en="Intake inbox." es="Bandeja de solicitudes."/></h1>
       {selectedOrg && orgs.length > 1 && <p className="public-intro"><Bi en={`Business: ${selectedOrg.name}`} es={`Empresa: ${selectedOrg.name}`}/></p>}
       <p className="public-intro"><Bi en="Applications and quote requests are stored privately. These controls do not send texts." es="Las solicitudes de empleo y presupuestos se guardan de forma privada. Estos controles no envían mensajes de texto."/></p>
-    </div><div className="owner-heading-actions"><Link className="btn dark" href="/owner/assistant"><Bi en="Owner assistant" es="Asistente del propietario"/></Link><Link className="btn light" href={requestedOrg ? `/owner/audit?org=${selectedOrgId}` : '/owner/audit'}><Bi en="Audit log" es="Registro de auditoría"/></Link><form action={signOut}><button className="btn light"><Bi en="Sign out" es="Cerrar sesión"/></button></form></div></div>
-    <div className="inline-notice"><Bi en="Email-link access is temporary and does not meet the passkey or approved-device requirements for launch." es="El acceso mediante enlace de correo es temporal y no cumple los requisitos de llaves de acceso ni de dispositivos aprobados para el lanzamiento."/></div>
+    </div><div className="owner-heading-actions"><Link className="btn dark" href={"/owner/assistant?org="+selectedOrgId}><Bi en="Owner assistant" es="Asistente del propietario"/></Link><Link className="btn light" href={requestedOrg ? `/owner/audit?org=${selectedOrgId}` : '/owner/audit'}><Bi en="Audit log" es="Registro de auditoría"/></Link><form action={signOut}><button className="btn light"><Bi en="Sign out" es="Cerrar sesión"/></button></form></div></div>
+    <p><Bi en="Last sign-in:" es="Último acceso:"/> {user.last_sign_in_at ? new Date(user.last_sign_in_at).toLocaleString('en-US',{timeZone:'America/Chicago'}) : '—'} (America/Chicago)</p>
+    {process.env.HIRING_REVIEW_ENABLED==='true'&&<Link href="/owner/hiring"><Bi en="Private hiring desk" es="Bandeja privada de contratación"/></Link>}
+    <nav className="ops-nav" aria-label="Operations / Operaciones">{[['/owner/sites','Sites & shifts','Sitios y turnos'],['/owner/scans','Scan board','Registro de escaneos'],['/owner/onboarding','Onboarding','Incorporación'],['/owner/security','Authenticator','Autenticador']].map(([path,en,es])=><Link key={path} href={`${path}?org=${selectedOrgId}`} className="btn light"><Bi en={en} es={es}/></Link>)}</nav>
     {params.error && <p className="form-error" role="alert"><Bi en="The update could not be saved. Please try again." es="No se pudo guardar el cambio. Inténtalo de nuevo."/></p>}
     {invalidCursor && <p className="form-error" role="alert"><Bi en="The page link was invalid; showing the latest records for that section." es="El enlace de la página no era válido; se muestran los registros más recientes de esa sección."/></p>}
     {(apps.error || leads.error) ? <div className="inline-notice"><Bi en="The inbox could not be loaded. Check the database setup and try again." es="No se pudo cargar la bandeja. Revisa la configuración de la base de datos e inténtalo de nuevo."/></div> : <>
@@ -118,20 +111,20 @@ export default async function Owner({ searchParams }) {
             <p><strong><Bi en="Text consent:" es="Consentimiento para mensajes de texto:"/></strong> {yesNo(a.sms_consent)} {a.consented_at && <>· {new Date(a.consented_at).toLocaleDateString('en-US', { timeZone: 'America/Chicago' })} / {new Date(a.consented_at).toLocaleDateString('es-US', { timeZone: 'America/Chicago' })}</>}</p>
           </div>
           <div className="record-actions">
-            {!onboarding.error && a.status !== 'passed' && !onboardingByApplicant.has(a.id) && <Action type="application" id={a.id} field="status" value="hired">{a.status === 'hired' ? <Bi en="Start onboarding for previous hire" es="Iniciar incorporación de contratación anterior"/> : <Bi en="Hire & start onboarding" es="Contratar e iniciar incorporación"/>}</Action>}
-            {a.status === 'passed' && <Action type="application" id={a.id} field="status" value="new"><Bi en="Reopen application" es="Reabrir solicitud"/></Action>}
-            {a.status !== 'hired' && ['passed', 'later', 'screening'].map((value) => <Action key={value} type="application" id={a.id} field="status" value={value}>{statusAction(value)}</Action>)}
+            {!onboarding.error && a.status !== 'passed' && !onboardingByApplicant.has(a.id) && <Action org={selectedOrgId} type="application" id={a.id} field="status" value="hired">{a.status === 'hired' ? <Bi en="Start onboarding for previous hire" es="Iniciar incorporación de contratación anterior"/> : <Bi en="Hire & start onboarding" es="Contratar e iniciar incorporación"/>}</Action>}
+            {a.status === 'passed' && <Action org={selectedOrgId} type="application" id={a.id} field="status" value="new"><Bi en="Reopen application" es="Reabrir solicitud"/></Action>}
+            {a.status !== 'hired' && ['passed', 'later', 'screening'].map((value) => <Action org={selectedOrgId} key={value} type="application" id={a.id} field="status" value={value}>{statusAction(value)}</Action>)}
           </div>
-          {onboarding.error ? <p className="form-error"><Bi en="Onboarding status unavailable. Do not assume an employee record exists." es="El estado de incorporación no está disponible. No supongas que existe un registro de empleado."/></p> : onboardingByApplicant.has(a.id) ? <Onboarding record={onboardingByApplicant.get(a.id)} tasks={tasks.data} error={tasks.error}/> : a.status === 'hired' ? <p className="form-note"><Bi en="Previously marked hired; onboarding has not been started here." es="Marcado como contratado anteriormente; aquí no se ha iniciado la incorporación."/></p> : null}
-          <div className="record-clearance"><span><Bi en="Manual clearance:" es="Autorización manual:"/></span>{['school', 'hospital'].map((site) => <Action key={site} type="application" id={a.id} field={`${site}_cleared`} value={String(!a[`${site}_cleared`])}>{<Bi en={site === 'school' ? 'School' : 'Hospital'} es={site === 'school' ? 'Escuela' : 'Hospital'}/>} · {a[`${site}_cleared`] ? <Bi en="Cleared" es="Autorizado"/> : <Bi en="Not cleared" es="No autorizado"/>}</Action>)}</div>
+          {onboarding.error ? <p className="form-error"><Bi en="Onboarding status unavailable. Do not assume an employee record exists." es="El estado de incorporación no está disponible. No supongas que existe un registro de empleado."/></p> : onboardingByApplicant.has(a.id) ? <Onboarding org={selectedOrgId} record={onboardingByApplicant.get(a.id)} tasks={tasks.data} error={tasks.error}/> : a.status === 'hired' ? <p className="form-note"><Bi en="Previously marked hired; onboarding has not been started here." es="Marcado como contratado anteriormente; aquí no se ha iniciado la incorporación."/></p> : null}
+          <div className="record-clearance"><span><Bi en="Manual clearance:" es="Autorización manual:"/></span>{['school', 'hospital'].map((site) => <Action org={selectedOrgId} key={site} type="application" id={a.id} field={`${site}_cleared`} value={String(!a[`${site}_cleared`])}>{<Bi en={site === 'school' ? 'School' : 'Hospital'} es={site === 'school' ? 'Escuela' : 'Hospital'}/>} · {a[`${site}_cleared`] ? <Bi en="Cleared" es="Autorizado"/> : <Bi en="Not cleared" es="No autorizado"/>}</Action>)}</div>
         </article>)}
         <Pagination current={!!appCursor} hasMore={hasMoreApps} next={hasMoreApps ? encodeCursor(apps.data.at(-1)) : null} kind="apps" pageLink={pageLink}/>
       </section>
       <section className="owner-section"><h2><Bi en="Quote requests" es="Solicitudes de presupuesto"/> <span>{leads.data.length} <Bi en="shown" es="mostradas"/></span></h2>
         {leads.data.length === 0 ? <p className="muted"><Bi en={leadCursor ? 'No quote requests on this page.' : 'No quote requests yet.'} es={leadCursor ? 'No hay solicitudes de presupuesto en esta página.' : 'Aún no hay solicitudes de presupuesto.'}/></p> : leads.data.map((lead) => <article className="owner-record" key={lead.id}>
           <div className="record-heading"><div><h3>{lead.contact_name}</h3><p>{buildingLabel(lead.building_type)} · {lead.size} · {frequencyLabel(lead.frequency)}</p></div><span className="tiny-badge orange">{leadStatus(lead.status)}</span></div>
-          <div className="record-info"><p><a href={`mailto:${encodeURIComponent(lead.email)}`}>{lead.email}</a> · <a href={`tel:${lead.phone.replace(/[^+\d]/g, '')}`}>{lead.phone}</a></p></div>
-          <div className="record-actions">{['contacted', 'closed', 'new'].map((value) => <Action key={value} type="lead" id={lead.id} field="status" value={value}><Bi en={`Mark ${value}`} es={value === 'contacted' ? 'Marcar como contactada' : value === 'closed' ? 'Marcar como cerrada' : 'Marcar como nueva'}/></Action>)}</div>
+          <div className="record-info"><p><Bi en="Owner email:" es="Correo al propietario:"/> {quoteNotifications.error?<Bi en="Unavailable" es="No disponible"/>:notificationLabel(byLead.get(lead.id))}</p><p><a href={`mailto:${encodeURIComponent(lead.email)}`}>{lead.email}</a> · <a href={`tel:${lead.phone.replace(/[^+\d]/g, '')}`}>{lead.phone}</a></p></div>
+          <div className="record-actions">{['contacted', 'closed', 'new'].map((value) => <Action org={selectedOrgId} key={value} type="lead" id={lead.id} field="status" value={value}><Bi en={`Mark ${value}`} es={value === 'contacted' ? 'Marcar como contactada' : value === 'closed' ? 'Marcar como cerrada' : 'Marcar como nueva'}/></Action>)}</div>
         </article>)}
         <Pagination current={!!leadCursor} hasMore={hasMoreLeads} next={hasMoreLeads ? encodeCursor(leads.data.at(-1)) : null} kind="leads" pageLink={pageLink}/>
       </section>
@@ -173,14 +166,14 @@ const onboardingTaskLabels = {
   plan_training: <Bi en="Plan initial training" es="Planificar la capacitación inicial"/>,
   plan_first_shift: <Bi en="Plan first shift" es="Planificar el primer turno"/>,
 };
-function Onboarding({ record, tasks, error }) {
+function Onboarding({ org, record, tasks, error }) {
   const rows = (tasks || []).filter((task) => task.onboarding_id === record.id);
   return <section className="onboarding-card" aria-label="Onboarding preparation / Preparación de incorporación">
     <h4><Bi en="Onboarding preparation started" es="Se inició la preparación de incorporación"/></h4>
     <p><Bi en="These are owner notes only. No employee account, welcome message, verified documents, actual training assignment or scheduled shift has been created." es="Estas son solo notas del propietario. No se creó una cuenta de empleado, mensaje de bienvenida, documentos verificados, asignación de capacitación ni turno programado."/></p>
     {error || rows.length !== 3 ? <p className="form-error"><Bi en="Onboarding tasks are unavailable. Do not assume they are complete." es="Las tareas de incorporación no están disponibles. No supongas que están completas."/></p> : <ul>{['review_documents', 'plan_training', 'plan_first_shift'].map((code) => {
       const task = rows.find((item) => item.task_code === code);
-      return task ? <li key={code}><span>{onboardingTaskLabels[code]} · {task.status === 'recorded' ? <Bi en="Owner noted" es="Anotado por el propietario"/> : <Bi en="Not noted" es="Sin anotar"/>}</span><Action type="onboarding" id={record.id} field={code} value={String(task.status !== 'recorded')}>{task.status === 'recorded' ? <Bi en="Undo note" es="Deshacer nota"/> : <Bi en="Mark noted" es="Marcar como anotado"/>}</Action></li> : <li key={code}><Bi en="Task unavailable" es="Tarea no disponible"/></li>;
+      return task ? <li key={code}><span>{onboardingTaskLabels[code]} · {task.status === 'recorded' ? <Bi en="Owner noted" es="Anotado por el propietario"/> : <Bi en="Not noted" es="Sin anotar"/>}</span><Action org={org} type="onboarding" id={record.id} field={code} value={String(task.status !== 'recorded')}>{task.status === 'recorded' ? <Bi en="Undo note" es="Deshacer nota"/> : <Bi en="Mark noted" es="Marcar como anotado"/>}</Action></li> : <li key={code}><Bi en="Task unavailable" es="Tarea no disponible"/></li>;
     })}</ul>}
   </section>;
 }

@@ -12,6 +12,6 @@ export default defineConfig({
     url: 'http://127.0.0.1:3102/owner/hiring', reuseExistingServer: false,
     env: { NODE_ENV:'production', VERCEL_ENV:'production', APP_ORIGIN:origin, HIRING_REVIEW_ENABLED:'true', HIRING_APPLICATIONS_ENABLED:'true', HIRING_CONTACT_EMAIL:'careers@example.test',
       NEXT_PUBLIC_SUPABASE_URL:'https://lcj-browser-fixture.supabase.co', NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY:'sb_publishable_fixture', SUPABASE_SERVICE_ROLE_KEY:'fixture-service',
-      NEXT_PUBLIC_TURNSTILE_SITE_KEY:'fixture-site', TURNSTILE_SECRET_KEY:'fixture-turnstile-secret', INTAKE_ENABLED:'true', REFERRALS_ENABLED:'true', OWNER_EMAIL_LINK_ENABLED:'true' },
+      NEXT_PUBLIC_TURNSTILE_SITE_KEY:'fixture-site', TURNSTILE_SECRET_KEY:'fixture-turnstile-secret', INTAKE_ENABLED:'false', REFERRALS_ENABLED:'false', OWNER_EMAIL_LINK_ENABLED:'false' },
   },
 });

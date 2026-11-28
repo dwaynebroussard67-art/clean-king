@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import { brand } from '../../lib/brand.mjs';
 import { Mic, MicOff, Send, Volume2, VolumeX, X } from 'lucide-react';
 
-export default function BubblesWidget() {
+export default function BubblesWidget({org}) {
   const [open, setOpen] = useState(false);
   const [input, setInput] = useState('');
   const [listening, setListening] = useState(false);
@@ -88,7 +88,7 @@ export default function BubblesWidget() {
       else if (lower.includes('brief') || lower.includes('morning') || lower.includes('today')) action = 'get_briefing';
 
       if (action) {
-        const res = await fetch(`/api/owner/assistant/actions?action=${encodeURIComponent(action)}`);
+        const res = await fetch(`/api/owner/assistant/actions?action=${encodeURIComponent(action)}`,{headers:{'x-lcj-organization':org}});
         if (res.ok) {
           const data = await res.json();
           if (data?.message) {
@@ -103,7 +103,7 @@ export default function BubblesWidget() {
       // Fallback to /api/owner/assistant
       const res = await fetch('/api/owner/assistant', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json','x-lcj-organization':org },
         body: JSON.stringify({ message: text, language: 'en', history: [] }),
       });
       const data = await res.json().catch(() => null);

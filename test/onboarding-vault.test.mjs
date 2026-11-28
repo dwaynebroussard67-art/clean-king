@@ -133,7 +133,7 @@ async function freshDb() {
 test('employee one-time link: owner issues, employee enters, ciphertext lands, link burns, log written', async () => {
   const { db, as, rpc } = await freshDb(); const deps = { rpc, keyring: ring() };
   try {
-    const issued = await issueEmployeeRequest({ orgId: ORG, actorId: OWNER, employeeKey: 'emp1' }, deps);
+    const issued = await issueEmployeeRequest({ orgId: ORG, actorId: OWNER, employeeKey: 'emp1', fieldKeys:['employee_ssn','employee_routing','employee_account'] }, deps);
     assert.equal(issued.ok, true);
     await db.exec('reset role');
     const rowHash = (await db.query('select token_hash from public.sensitive_requests')).rows[0].token_hash;
@@ -142,7 +142,7 @@ test('employee one-time link: owner issues, employee enters, ciphertext lands, l
     assert.equal((await describeRequest('x'.repeat(43), deps)).error, 'link_invalid');
 
     // Invalid SSN rejects the whole submission and does NOT burn the link.
-    const bad = await submitViaLink({ token: issued.token, values: { employee_ssn: '000-00-0000', employee_license: 'D1234567' } }, deps);
+    const bad = await submitViaLink({ token: issued.token, values: { employee_ssn: '000-00-0000', employee_routing: '021000021',employee_account: '123456789012' } }, deps);
     assert.deepEqual([bad.ok, bad.error, bad.fields.employee_ssn], [false, 'invalid_values', 'ssn_invalid']);
     // A field the owner did not request (or a Tier-1 field) is refused.
     assert.equal((await submitViaLink({ token: issued.token, values: { employee_name: 'x' } }, deps)).ok, false);

@@ -20,7 +20,7 @@ test('synthetic referral submits through the HTTP handler into owner-approved on
   await db.exec('reset role; set role service_role');
   assert.ok((await db.query('select public.create_employee_invitation($1,$2,$3) as expires',[org,employee,codeHash])).rows[0].expires);
   const calls=[];
-  const handler=createIntakeHandler({getConfig:()=>({origin:'https://example.test',hostname:'example.test',secret:'synthetic'}),referralsEnabled:()=>true,
+  const handler=createIntakeHandler({allowRequest:async()=>true,getConfig:()=>({origin:'https://example.test',hostname:'example.test',secret:'synthetic'}),referralsEnabled:()=>true,
    organizationByOrigin:async origin=>origin==='https://example.test'?{id:org,name:'Test Franchise',slug:'test',status:'active'}:null,
    createAdmin:()=>({rpc:async(name,args)=>{assert.equal(name,'submit_referred_application');assert.equal(args.p_organization_id,org);const result=await db.query('select public.submit_referred_application($1::jsonb,$2,$3) as result',[JSON.stringify(args.p_row),args.p_code_hash,args.p_organization_id]);return {data:result.rows[0].result,error:null}}}),
    after:fn=>calls.push(fn),processNotifications:async()=>{},fetcher:async()=>new Response(JSON.stringify({success:true,hostname:'example.test',action:'application'}),{headers:{'content-type':'application/json'}})});

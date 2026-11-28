@@ -40,7 +40,10 @@ const nextConfig = {
   devIndicators: false,
   ...(arenaPreview ? { allowedDevOrigins: ['*.e2b.app'], distDir: '.cache/lcj-preview' } : {}),
   async headers() {
-    return [{ source: '/:path*', headers: securityHeaders }];
+    return [{ source: '/:path*', headers: securityHeaders },
+      {source:'/crew/scan',headers:[{key:'Permissions-Policy',value:'camera=(self), geolocation=(self), microphone=(), payment=()'}]},
+      {source:'/owner/:path*',headers:[{key:'Referrer-Policy',value:'strict-origin'},{key:'Cache-Control',value:'private, no-store'}]},
+      ...['/s/:path*','/crew/activate','/onboard','/owner/auth/callback','/api/onboarding/:path*'].map(source=>({source,headers:[{key:'Referrer-Policy',value:'no-referrer'},{key:'Cache-Control',value:'private, no-store'}]}))];
   },
 };
 

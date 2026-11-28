@@ -1,13 +1,22 @@
+import { redirect } from 'next/navigation';
+import { cookies } from 'next/headers';
+import { workerAccess } from '../../../lib/server/access';
+import { unpack, seconds } from '../../../lib/server/session-window.mjs';
 import ScannerClient from './scanner-client';
-
-export const metadata = {
-  title: 'QR Scanner',
-};
-
-export default function CrewScanPage() {
+import { signOut } from '../../owner/actions';
+export const dynamic = 'force-dynamic';
+export const metadata = { title: 'Crew scan / Registro del equipo', robots: { index: false } };
+export default async function CrewScan() {
+  if (!(await workerAccess())) redirect('/crew/login');
+  const v = unpack('scan', (await cookies()).get('lcj_scan')?.value, process.env.SUPABASE_SERVICE_ROLE_KEY);
   return (
-    <main style={{ padding: '1.5rem' }}>
-      <ScannerClient />
+    <main className="public-main">
+      <div className="public-card">
+        <ScannerClient pending={!!v && v.exp >= seconds()} />
+        <form action={signOut}>
+          <button className="btn light">Sign out / Salir</button>
+        </form>
+      </div>
     </main>
   );
 }

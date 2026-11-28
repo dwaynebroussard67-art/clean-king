@@ -184,6 +184,7 @@ export default function IntakeForm({
   return (
     <>
       <div className="public-card">
+        <a href={lang === "es" ? "/privacy?lang=es" : "/privacy"}>{lang === "es" ? "Privacidad y condiciones" : "Privacy and terms"}</a>
         <div className="mini-label">
           {kind === 'application' ? 'APPLICATION / SOLICITUD' : 'QUOTE / COTIZACIÓN'}
         </div>
@@ -207,7 +208,7 @@ export default function IntakeForm({
               )
             ) : (
               <>
-                {t.disabled} <a href="/workspace#services">{t.exploreExamples}</a>
+                {t.disabled}
               </>
             )}
           </div>
@@ -226,10 +227,6 @@ export default function IntakeForm({
           <form className="public-form" ref={formRef} onSubmit={submit}>
             {liveHiring && <HiringNotice lang={lang} contact={hiringContact} />}
             <p className="form-note">
-              {!liveHiring &&
-                (lang === 'es'
-                  ? 'Formulario de prueba: utiliza solo datos ficticios. '
-                  : 'Test form: use fictional information only. ')}
               {t.required}
             </p>
             {kind === 'application' ? (
@@ -357,7 +354,7 @@ export default function IntakeForm({
                         <input type="checkbox" name="smsConsent" />
                         {t.consent}
                       </label>
-                      <p className="form-note">{t.videoSoon}</p>
+
                     </>
                   )}
                 </div>

@@ -1,86 +1,44 @@
-import { NextResponse } from 'next/server';
-import { sessionClient, adminClient } from '../../../../../lib/server/supabase.js';
+import { getAuthorizedAssistantContext } from '../../../../../lib/server/owner-assistant-access';
+import { adminRpc } from '../../../../../lib/server/access';
+import { json, error, readBody, sameOrigin } from '../../../../../lib/server/http.mjs';
 import { executeBubblesAction, BUBBLES_ACTIONS } from '../../../../../lib/server/bubbles-actions.mjs';
-
-export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
-
-async function resolveOwnerContext() {
-  const session = await sessionClient();
-  if (!session) return { error: 'not_configured', status: 503 };
-  const { data: { user }, error: userError } = await session.auth.getUser();
-  if (userError || !user) return { error: 'sign_in', status: 401 };
-
-  const { data: memberships } = await session
-    .from('owner_memberships')
-    .select('organization_id')
-    .eq('user_id', user.id)
-    .eq('active', true)
-    .limit(1);
-
-  const organizationId = memberships?.[0]?.organization_id ?? null;
-  if (!organizationId) return { error: 'not_authorized', status: 403 };
-
-  return { session, user, organizationId };
-}
-
-export async function GET(request) {
-  const ctx = await resolveOwnerContext();
-  if (ctx.error) return NextResponse.json({ ok: false, error: ctx.error }, { status: ctx.status });
-
-  const { searchParams } = new URL(request.url);
-  const action = searchParams.get('action') || 'get_briefing';
-  if (!BUBBLES_ACTIONS.includes(action)) {
-    return NextResponse.json({ ok: false, error: 'unknown_action' }, { status: 400 });
-  }
-
-  const result = await executeBubblesAction({
-    session: ctx.session,
-    user: ctx.user,
-    organizationId: ctx.organizationId,
-    action,
-  });
-
-  return NextResponse.json(result, { status: result.ok ? 200 : 400 });
-}
-
-export async function POST(request) {
-  const ctx = await resolveOwnerContext();
-  if (ctx.error) return NextResponse.json({ ok: false, error: ctx.error }, { status: ctx.status });
-
-  let body;
+async function handle(req) {
+  if (process.env.OWNER_ASSISTANT_ENABLED !== 'true') return error('not_configured', 503);
+  if (req.method === 'POST' && !sameOrigin(req)) return error('origin', 403);
   try {
-    body = await request.json();
+    const a = await getAuthorizedAssistantContext(req.headers.get('x-lcj-organization'));
+    if (!a) return error('sign_in', 401);
+    if (!(await a.store.load()).settings.enabled) return error('disabled', 503);
+    let b;
+    try {
+      b =
+        req.method === 'POST'
+          ? await readBody(req)
+          : { action: new URL(req.url).searchParams.get('action') || 'get_briefing' };
+    } catch {
+      return error('invalid_request', 400);
+    }
+    if (
+      !BUBBLES_ACTIONS.includes(b.action) ||
+      (req.method === 'GET' &&
+        !['get_briefing', 'recall_memories'].includes(b.action) &&
+        !b.action.startsWith('list_'))
+    )
+      return error('invalid_action', 400);
+    const result = await executeBubblesAction({
+      session: a.client,
+      user: a.user,
+      organizationId: a.org,
+      action: b.action,
+      payload: b.payload ?? {},
+      rpc: adminRpc(),
+    });
+    // Existing business triggers audit changes. Do not copy prompts, values or responses to an audit log.
+    return json(result, result.ok ? 200 : 400);
   } catch {
-    return NextResponse.json({ ok: false, error: 'invalid_json' }, { status: 400 });
+    return error('unavailable', 503);
   }
-
-  const { action, payload } = body ?? {};
-  if (!BUBBLES_ACTIONS.includes(action)) {
-    return NextResponse.json({ ok: false, error: 'unknown_action' }, { status: 400 });
-  }
-
-  const result = await executeBubblesAction({
-    session: ctx.session,
-    user: ctx.user,
-    organizationId: ctx.organizationId,
-    action,
-    payload: payload ?? {},
-  });
-
-  // Best-effort audit log for executed actions
-  const admin = adminClient();
-  if (admin && result.ok && action !== 'get_briefing' && !action.startsWith('list_')) {
-    await admin.from('assistant_action_audit').insert({
-      tenant_id: ctx.organizationId,
-      action_type: action,
-      proposal: payload ?? {},
-      decision: 'approved',
-      result: result.data ?? {},
-      actor_id: ctx.user.id,
-      actor_role: 'owner',
-    }).catch(() => {});
-  }
-
-  return NextResponse.json(result, { status: result.ok ? 200 : 400 });
 }
+export const GET = handle;
+export const POST = handle;

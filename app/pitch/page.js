@@ -1,3 +1,6 @@
+import { notFound } from 'next/navigation';
+import { previewEnabled } from '../../lib/preview-gate.mjs';
+export const dynamic='force-dynamic';
 import { legacyPitchName } from '../../lib/brand.mjs';
 import PitchClient from './pitch-client';
 import { CHAPTERS, PITCH_META, FACTS } from '../../lib/pitch/script.mjs';
@@ -10,6 +13,7 @@ export const metadata = {
 };
 
 export default function PitchPage() {
+  if (!previewEnabled(process.env,'DEMO_WORKSPACE_ENABLED')) notFound();
   // Functions are not serializable across the server/client boundary.
   const { audioChapter, ...meta } = PITCH_META;
   return (

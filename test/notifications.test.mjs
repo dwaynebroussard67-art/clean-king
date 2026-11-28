@@ -38,3 +38,9 @@ test('scheduler reports unhealthy until persistent failures and stale backlog ar
  assert.equal(notificationWorkerStatus({...ok,errors:1},healthy),503);
  assert.equal(notificationWorkerStatus({configured:false,errors:0},healthy),503);
 });
+
+test('quote email contains only single-line fields; delivery uses quote idempotency namespace',async()=>{
+ const {leadEmail}=await import('../lib/notifications.mjs');const config=notificationConfig(env);const fields={contact_name:'Example\r\nBcc: other',phone:'225\u0000555',email:'a@example.test\u2028cc:',building_type:'office',size:'unsure',frequency:'weekly\u0085id:'};
+ const q={...fields,kind:'quote',notification_id:job.notification_id};const message=leadEmail(q,config);assert.equal(message.subject,'New quote request');for(const v of ['Example Bcc: other','225 555','a@example.test cc:','office','unsure','weekly id:',config.origin+'/owner'])assert.ok(message.text.includes(v));assert.doesNotMatch(message.text,/[\r\x00\u0085\u2028]|\n(Bcc|cc):/);assert.equal(message.html,undefined);
+ await deliverApplicationEmail(q,config,async(_,opts)=>{assert.deepEqual(JSON.parse(opts.body),message);assert.equal(opts.headers['Idempotency-Key'],`quote/${q.notification_id}`);return {ok:true}});
+});

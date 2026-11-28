@@ -1,4 +1,4 @@
-> **Status note (2026-11-24):** HISTORICAL SNAPSHOT from 2026-11-21, pulled from PR #14. It does **not** supersede `RED_TEAM_REVIEW.md` (updated 2026-11-23 with the deeper remediation) and its test counts / deployment claims are stale. Current verification: `npm test` 183/183, `npm run build`, `npm run test:production`, `npm audit`, `npm run audit:secrets` all green; see `PRODUCTION_READINESS_PROGRESS.md` and `LAUNCH_READINESS.md` for the live gate list.
+> Historical snapshot from November 2026. Not current test results or launch authorization; see [production gates](PRODUCTION_LAUNCH.md).
 
 # Pre-demo red-team review — Clean King / Goodwork (2026-11-21)
 
@@ -10,8 +10,7 @@ Method: local verification on this branch (`npm ci`, `npm test`, `npm run build`
 Not a penetration test; no external services were modified.
 
 > This is an adversarial review of what is actually in the repo, not a security
-> certification. The earlier snapshot is `RED_TEAM_REVIEW.md` (2026-11-17); this
-> document supersedes it for the demo.
+> certification. This document covered the historical demo only.
 
 ## Bottom line
 
@@ -141,7 +140,7 @@ schema (organizations + org columns + 3-argument RPC calls), with assertions unc
 
 1. Build is green; deploy and Verify can be re-run after this fix push — treat them
    as unverified until CI passes.
-2. Show the public walkthrough at `/` (the `MEETING_WALKTHROUGH.md` path). Do not
+2. Show the public walkthrough at `/`. Do not
    demo `/owner` as a "live" environment — owner login is disabled there by design
    in this build and must not be enabled for the demo.
 3. Demo onboarding as the browser-memory example in the walkthrough, with the

@@ -84,7 +84,7 @@ function speak(text, lang, rate, pitch, voiceName) {
   } catch { /* A speech failure must not turn a successful reply into a chat error. */ }
 }
 
-export default function OwnerChat({ enabled, personaName, ownerName, speakReplies, rate, pitch, voiceName, interactiveActions = false }) {
+export default function OwnerChat({ org, enabled, personaName, ownerName, speakReplies, rate, pitch, voiceName, interactiveActions = false }) {
   const [lang, setLang] = useState('en');
   const [input, setInput] = useState('');
   const [pairs, setPairs] = useState([]);
@@ -132,7 +132,7 @@ export default function OwnerChat({ enabled, personaName, ownerName, speakReplie
     try {
       const response = await fetch('/api/owner/assistant', {
         method: 'POST', mode: 'same-origin', credentials: 'same-origin', cache: 'no-store', redirect: 'error',
-        headers: { 'Content-Type': 'application/json' }, body, signal: controller.signal,
+        headers: { 'Content-Type': 'application/json',...(org?{'x-lcj-organization':org}:{}) }, body, signal: controller.signal,
       });
       const data = await response.json();
       if (active.current !== controller) return;
@@ -163,7 +163,7 @@ export default function OwnerChat({ enabled, personaName, ownerName, speakReplie
 
   useEffect(() => {
     if (!showActions) return;
-    fetch('/api/owner/assistant/actions?action=get_briefing')
+    fetch('/api/owner/assistant/actions?action=get_briefing',{headers:org?{'x-lcj-organization':org}:{}})
       .then(r => r.ok ? r.json() : null)
       .then(d => { if (d?.ok && d.message) setBriefing(d.message); })
       .catch(() => {});
@@ -177,9 +177,9 @@ export default function OwnerChat({ enabled, personaName, ownerName, speakReplie
       const isRead = action === 'get_briefing' || action.startsWith('list_') || action === 'recall_memories';
       const res = await fetch(
         isRead ? `/api/owner/assistant/actions?action=${encodeURIComponent(action)}` : '/api/owner/assistant/actions',
-        isRead ? { method: 'GET' } : {
+        isRead ? { method: 'GET', headers:org?{'x-lcj-organization':org}:{} } : {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
+          headers: { 'Content-Type': 'application/json',...(org?{'x-lcj-organization':org}:{}) },
           body: JSON.stringify({ action, payload }),
         }
       );

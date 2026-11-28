@@ -10,9 +10,9 @@ const quote={kind:'quote',formLanguage:'en',requestId:'22222222-2222-4222-8222-2
 function request(body,{requestOrigin=origin,type='application/json',headers={}}={}){return new Request(`${origin}/api/intake`,{method:'POST',headers:{origin:requestOrigin,'content-type':type,...headers},body:typeof body==='string'?body:JSON.stringify(body)});}
 function harness({configured=true,allowReferral=true,verifyStatus=200,verifyResult,insertError=null,existingHash=null,lookupError=null,rpcResult='inserted',rpcError=null,throws=false,orgId='11111111-1111-4111-8111-111111111111'}={}) {
   const calls={verify:[],insert:[],lookup:[],rpc:[],after:[],notification:0};
-  const admin={from(table){return {insert:async(row)=>{calls.insert.push({table,row});return {error:insertError}},select(cols){return {eq(field,id){return {maybeSingle:async()=>{calls.lookup.push({table,cols,field,id});return {data:existingHash?{request_hash:existingHash}:null,error:lookupError}}}}}}}},rpc:async(name,args)=>{calls.rpc.push({name,args});return {data:rpcResult,error:rpcError}}};
+  const admin={from(table){return {insert:async(row)=>{calls.insert.push({table,row});return {error:insertError}},select(cols){return {eq(field,id){return {eq:()=>({maybeSingle:async()=>{calls.lookup.push({table,cols,field,id});return {data:existingHash?{request_hash:existingHash}:null,error:lookupError}}})}}}}}},rpc:async(name,args)=>{calls.rpc.push({name,args});return {data:rpcResult,error:rpcError}}};
   const organizationByOrigin=async(origin)=>origin===config.origin?{id:orgId,name:'Test Franchise',slug:'test',status:'active'}:null;
-  const handler=createIntakeHandler({getConfig:()=>configured?config:null,referralsEnabled:()=>allowReferral,createAdmin:()=>admin,after:(fn)=>calls.after.push(fn),processNotifications:async()=>{calls.notification++},organizationByOrigin,fetcher:async(url,options)=>{calls.verify.push({url,options});if(throws)throw Error('private secret must not appear');return new Response(JSON.stringify(verifyResult??{success:true,hostname:'example.test',action:'application'}),{status:verifyStatus,headers:{'content-type':'application/json'}})}});
+  const handler=createIntakeHandler({allowRequest:async()=>true,getConfig:()=>configured?config:null,referralsEnabled:()=>allowReferral,createAdmin:()=>admin,after:(fn)=>calls.after.push(fn),processNotifications:async()=>{calls.notification++},organizationByOrigin,fetcher:async(url,options)=>{calls.verify.push({url,options});if(throws)throw Error('private secret must not appear');return new Response(JSON.stringify(verifyResult??{success:true,hostname:'example.test',action:'application'}),{status:verifyStatus,headers:{'content-type':'application/json'}})}});
   return {handler,calls};
 }
 async function check(response,status){assert.equal(response.status,status);assert.equal(response.headers.get('cache-control'),'no-store');return response.json()}
@@ -35,8 +35,8 @@ test('verified application saves validated data and schedules one best-effort ou
  const verify=JSON.parse(h.calls.verify[0].options.body);assert.equal(verify.secret,'server-secret');assert.equal(verify.response,'valid-token');
 });
 
-test('quote uses a separate table and never schedules an applicant notification',async()=>{
- const h=harness({verifyResult:{success:true,hostname:'example.test',action:'quote'}});await check(await h.handler(request(quote)),200);assert.equal(h.calls.insert[0].table,'leads');assert.equal(h.calls.after.length,0);
+test('quote uses a separate table and schedules its quote notification',async()=>{
+ const h=harness({verifyResult:{success:true,hostname:'example.test',action:'quote'}});await check(await h.handler(request(quote)),200);assert.equal(h.calls.insert[0].table,'leads');assert.equal(h.calls.after.length,1);await h.calls.after[0]();assert.equal(h.calls.notification,1);
 });
 
 test('duplicate normal submissions reconcile only matching content; failures do not expose database errors',async()=>{

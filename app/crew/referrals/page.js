@@ -66,7 +66,7 @@ export default async function Referrals() {
   }
   if (!member?.active) {
     return <MessageCard title="Employee referrals / Referencias de empleados">
-      <p>Access is limited to active, approved test employees. / El acceso está limitado a empleados de prueba activos y aprobados.</p>
+      <p>Access is limited to active, approved employees. / El acceso está limitado a empleados activos y aprobados.</p>
     </MessageCard>;
   }
 

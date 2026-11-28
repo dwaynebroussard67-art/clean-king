@@ -23,7 +23,7 @@ test('upsertOnboardingItems calls RPC with tenant, actor, items', async () => {
   assert.equal(calls[0].name, 'upsert_onboarding_items');
   assert.equal(calls[0].args.p_org, TENANT);
   assert.equal(calls[0].args.p_actor, ACTOR);
-  assert.equal(calls[0].args.p_source, 'owner_dashboard');
+  assert.equal(calls[0].args.p_source, 'admin_entry');
   assert.deepEqual(calls[0].args.p_items, items);
 });
 
@@ -36,8 +36,8 @@ test('confirmOnboardingItems calls RPC with optional field_keys', async () => {
 
   const count = await confirmOnboardingItems({ rpc, fieldKeys: ['business_dba', 'business_phone'] });
   assert.equal(count, 2);
-  assert.equal(calls[0].name, 'confirm_onboarding_items');
-  assert.deepEqual(calls[0].args.p_field_keys, ['business_dba', 'business_phone']);
+  assert.equal(calls[0].name, 'confirm_org_onboarding');
+  assert.deepEqual(calls[0].args.p_fields, ['business_dba', 'business_phone']);
 });
 
 test('confirmOnboardingItems works without field_keys', async () => {
@@ -49,7 +49,7 @@ test('confirmOnboardingItems works without field_keys', async () => {
 
   const count = await confirmOnboardingItems({ rpc });
   assert.equal(count, 0);
-  assert.equal(calls[0].args.p_field_keys, undefined);
+  assert.equal(calls[0].args.p_fields, null);
 });
 
 test('upsertOnboardingItems returns 0 for empty result', async () => {

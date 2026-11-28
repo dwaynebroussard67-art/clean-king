@@ -35,4 +35,4 @@ testimonials, HIPAA / certification claims, the fake phone number and email addr
 the invented hospital site guide, every server action, and all database/auth code.
 
 Governing documents: `Build Dossier` ("show only numbers he approves"; franchisor
-sign-off for brand and training claims), `RED_TEAM_REVIEW.md`, `DEMO_RUNBOOK.md`.
+sign-off for brand and training claims), [current production launch gates](PRODUCTION_LAUNCH.md).

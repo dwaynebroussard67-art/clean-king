@@ -1,4 +1,4 @@
-> **Status note (2026-11-24):** pulled from PR #14; kept as a walkthrough reference, not a current-state document. Confirm current behaviour against `MEETING_WALKTHROUGH.md`, `DEMO_RUNBOOK.md` and the code before presenting. Owner login and the real onboarding path remain deliberately disabled.
+> Historical walkthrough, not production instructions. For the current employee form, vault and enrollment see [the launch checklist](PRODUCTION_LAUNCH.md).
 
 # Onboarding flow — exactly what you do, in order
 
