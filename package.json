@@ -9,7 +9,8 @@
     "test": "node --test",
     "test:e2e": "playwright test",
     "test:production": "node scripts/production-smoke.mjs",
-    "audit:secrets": "node scripts/secret-scan.mjs"
+    "audit:secrets": "node scripts/secret-scan.mjs",
+    "test:hiring-ui": "playwright test -c playwright.hiring.config.mjs"
   },
   "dependencies": {
     "@supabase/ssr": "^0.12.7",

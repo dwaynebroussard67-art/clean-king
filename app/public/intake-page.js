@@ -7,7 +7,7 @@ import PublicHeader from './header';
 import IntakeForm from './intake-form';
 import QuotePlanner from './quote-planner';
 
-export default function IntakePage({ kind, initialLang, siteKey, referralsEnabled = false }) {
+export default function IntakePage({ kind, initialLang, siteKey, liveHiring = false, hiringContact, referralsEnabled = false }) {
   const [lang, setLang] = useState(initialLang);
   const es = lang === 'es';
   const quote = kind === 'quote';
@@ -22,7 +22,7 @@ export default function IntakePage({ kind, initialLang, siteKey, referralsEnable
       </div>
       <div className="public-main">
         <a className="lcj-form-back" href={publicPath('/', lang)}><ArrowLeft size={14} aria-hidden="true" />{es ? 'Volver al inicio' : 'Back to home'}</a>
-        <IntakeForm kind={kind} siteKey={siteKey} referralsEnabled={referralsEnabled} lang={lang} />
+        <IntakeForm liveHiring={liveHiring} hiringContact={hiringContact} kind={kind} siteKey={siteKey} referralsEnabled={referralsEnabled} lang={lang} />
         {quote && !siteKey && <QuotePlanner lang={lang} key={lang} />}
       </div>
     </main>

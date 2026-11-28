@@ -185,3 +185,14 @@
 .lcj-intake .inline-notice a{color:var(--lcj-blue);font-weight:700}
 .lcj-intake .quote-planner{grid-template-columns:1fr}.lcj-intake .planner-result{grid-column:auto}
 @media(max-width:900px){.lcj-intake .public-image{top:auto}}
+
+/* Hiring: the real form and private, read-only desk. */
+.hiring-notice { padding: 1rem 1.15rem; border-left: 3px solid #ad860f; background: #faf7ed; color: #243449; font-size: .9rem; line-height: 1.55; }
+.hiring-notice p { margin: .4rem 0; }
+.hiring-notice summary, .hiring-entry summary { cursor: pointer; }
+.hiring-notice a { color: #164e76; overflow-wrap: anywhere; }
+.hiring-desk { max-width: 52rem; margin: 0 auto; }
+.hiring-controls > * + *, .hiring-controls section > * + * { margin-top: 1rem; }
+.hiring-entry { padding: .9rem 1rem; border: 1px solid #d4dce3; border-radius: 4px; overflow-wrap: anywhere; }
+.hiring-entry summary small { display: block; margin-top: .35rem; color: #4f5d6b; }
+.hiring-entry .application-review { margin-top: .85rem; }

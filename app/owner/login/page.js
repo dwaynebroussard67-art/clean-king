@@ -1,4 +1,6 @@
 import { redirect } from 'next/navigation';
+import { headers } from 'next/headers';
+import { hiringReviewConfig } from '../../../lib/hiring-config.mjs';
 import PublicHeader from '../../public/header';
 import { requestLink } from '../actions';
 import { signedInDestination } from '../../../lib/server/auth-destination.js';
@@ -7,6 +9,7 @@ import { ownerLoginEnabled, sessionClient } from '../../../lib/server/supabase.j
 export const dynamic = 'force-dynamic';
 
 export default async function Login({ searchParams }) {
+  if (hiringReviewConfig(process.env, (await headers()).get('host'))) redirect('/owner/hiring');
   const params = await searchParams;
   const state = params?.state;
   const enabled = ownerLoginEnabled();
