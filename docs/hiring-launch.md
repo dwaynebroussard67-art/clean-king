@@ -1,0 +1,43 @@
+# Opening Careers for Louisiana Commercial Janitor
+
+**Applicant:** Careers → `/apply` (Spanish: `/apply?lang=es`). **Andy:** Owner access → `/owner/hiring`. The first collects an application; the second is a read-only inbox. Neither is `/workspace`. No one is hired, messaged, referred or given an account when an application is submitted.
+
+## What the owner needs to confirm
+
+- Confirm Andy's private sign-in address directly with him. Separately approve a monitored **public** email for applicants' privacy questions. Use the same address only if Andy approves publishing it. Never use contact details found under another business.
+- Confirm the questions and translations, who will check the inbox, and a retention/deletion schedule appropriate to the business's employment-record obligations. Have a process to verify requests, honor legal holds and address backups. The software does **not** promise automatic deletion on a particular date.
+- Authorize the production site, database and hosting providers. Store keys in the host's secret settings, not chat, tickets or Git. Andy does not need database administrator access.
+
+## Operator setup — keep collection closed
+
+1. Confirm the canonical HTTPS origin and the linked Supabase project. The site identified for this work is `https://clean-king-sand.vercel.app`; review the binding again before changing domains. Check the deployed migration history and schema **by name and content**. On an existing installation with the prior organization/access-control migrations, review and apply **only** `supabase/migrations/20261128000000_private_hiring.sql` through the migration workflow. Do not replay the old migration chain or adopt existing rows. The new schema is empty, has no table grants to API roles, and must not be added to PostgREST's exposed schemas. Check backup/restore and restrict operator/log access.
+2. Verify that the project's managed Auth supports **WebAuthn MFA enrollment and verification**, with RP ID equal to the canonical hostname and allowed origin equal to `APP_ORIGIN`. A primary-passkey toggle, TOTP, email OTP or password alone is not a substitute. If unavailable on the project/plan, **stop**; don't relax the database check. Restrict public signups, configure provider login abuse limits, and provision Andy's confirmed Auth account/password using an approved private channel. The site has no sign-up, email-link requester or automatic owner promotion.
+3. In an administrator-only SQL session, create or confirm **exactly one** active `public.organizations` row for the canonical origin, with name `Louisiana Commercial Janitor`, an appropriate unique slug, and `owner_id` equal to Andy's verified **Auth user UUID**. Never guess a user ID. Insert a row into `lcj_hiring.sites(organization_id, reviewer_id)` using those verified IDs. Defaults leave `approved_factor_id` null and `applications_open=false`. **Do not grant broad `owner_memberships` or `service_role` access to the reviewer.** A previously suspended owner membership must be resolved by an authorized operator, not worked around.
+4. In **Vercel Production only**, set `APP_ORIGIN`, `NEXT_PUBLIC_SUPABASE_URL`, the project's actual `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, and `HIRING_REVIEW_ENABLED=true`. Redeploy. Leave `HIRING_APPLICATIONS_ENABLED=false`. On the canonical site Andy signs in at `/owner/hiring` and chooses **Register device**. Registration doesn't expose applications. In a trusted channel verify the account and factor with Andy, not just a friendly device name. For a syncable passkey the credential may be available on multiple devices; use a hardware-bound key if physical-device binding is required.
+5. Approve only that verified WebAuthn factor. The following is a **parameterized operator template**, not a seed: bind `$1` to the verified organization UUID and `$2` to the device's verified factor UUID. Confirm exactly one row changed.
+
+   ```sql
+   update lcj_hiring.sites h set approved_factor_id=f.id, approved_at=now()
+   from auth.mfa_factors f
+   where h.organization_id=$1 and f.id=$2 and f.user_id=h.reviewer_id
+     and f.factor_type='webauthn' and f.status='verified';
+   ```
+
+   Have Andy sign out, sign back in and verify the approved device. He must see the empty hiring inbox before collection starts. Each read checks the live Auth session, signed `aal2`, the approved factor and recent WebAuthn verification. Approval expires after 90 days. The desk is memory-only and signs out after 15 minutes; reloading it requires signing in again. Expiry of an approved factor closes new submissions as well as review.
+6. Register a **real** Cloudflare Turnstile widget for the exact hostname. Set `NEXT_PUBLIC_TURNSTILE_SITE_KEY`, server-only `TURNSTILE_SECRET_KEY`, server-only `SUPABASE_SERVICE_ROLE_KEY`, and the owner-approved `HIRING_CONTACT_EMAIL`. Never put either secret in a `NEXT_PUBLIC_` variable. Deploy again after changing public build-time settings. Configure ingress throttling for `/api/hiring/apply` at the host/WAF before launch and monitor aggregate failures (not request bodies). In addition to Turnstile, Postgres admits at most 60 new applications per business in a rolling hour and 3 per normalized phone per business in 24 hours, serialized across server instances. Identical retries are not counted again.
+
+## Synthetic drill before public opening
+
+Use an access-restricted, owner-approved test deployment with its **own** canonical origin/database first. For final verification on the actual origin, restrict `/apply` **and** `/api/hiring/apply` to testers at the hosting edge during the drill. Test behind the real HTTPS origin, not a preview alias or the example workspace.
+
+- Set `HIRING_APPLICATIONS_ENABLED=true` in Production, redeploy, then set the verified site's `applications_open=true` in the DB. Both gates, an active unique business, the approved reviewer/factor, and the disengaged emergency stop are required. Do not turn on the legacy flags.
+- Submit **fictional** data in English and Spanish, review/edit before sending, and see the receipt. Sign in with Andy's approved device and verify the submitted fields in `/owner/hiring`. Confirm a retry does not create a second record. Unauthorized accounts, password-only sessions, other businesses and signed-out visitors must not see records. Verify `/quote` still only plans, `/workspace` is fictional and no notifications, SMS or employee records were created. Remove only the identified synthetic records after the drill.
+- Confirm the public privacy contact works and Andy can check the inbox routinely. If *all* checks pass and the owner approves opening, remove the temporary tester-only edge rule; retain ingress rate limiting. If any check fails, close intake instead. Local tests do not establish live provider readiness.
+
+## Pause, revoke and remove data
+
+- **Pause hiring immediately:** set `lcj_hiring.sites.applications_open=false` for this organization. Future POSTs are rejected even from an already-open form; the inbox still works. For a longer closure also set `HIRING_APPLICATIONS_ENABLED=false` and redeploy.
+- **Revoke reviewer access:** set the binding's `active=false` (or clear both `approved_factor_id` and `approved_at`); revoke sessions/device at the Auth provider. The existing workspace-wide `owner_access_control` emergency stop also blocks reads and new writes. Changing a Vercel flag alone is **not** DB-level revocation. Never bypass an intentional emergency stop to restore intake.
+- **Retention/deletion:** a privileged operator verifies the request through the business contact, checks retention/legal holds, and deletes only the verified record(s) in `lcj_hiring.applications`, scoping by **both** `organization_id` and record `id`. Include backup expiry in the business process. Do not copy application details into logs, chat, support tickets, email or the demo. No destructive backfill or automatic purge ships with this migration.
+
+Local checks: `npm test` (including the synthetic HTTP → Postgres → authorized review flow), `npm run build`, `npm run test:production`, `npm run test:e2e`, `npm run test:hiring-ui` (production browser build with offline providers). None uses live applicant data or performs a real WebAuthn enrollment.

@@ -3,9 +3,9 @@
 **Our People Are Our Assets.** A bilingual public business site for Louisiana Commercial Janitor, with a separate example owner workspace. The project brief identifies **Andy Merchant** as the owner. See [brand and owner research](docs/brand-and-owner.md) for source attribution, the limits of public records and questions to confirm before launch.
 
 - `/` — public company identity, service-planning guide and owner introduction; `/?lang=es` for Spanish.
-- `/quote` and `/apply` — branded quote and crew intake pages. Real intake is **not enabled** by this rebrand. When unavailable, quote planning runs only in the visitor’s browser.
+- `/apply` — English/Spanish crew application, closed until a verified hiring reviewer, abuse controls and explicit launch settings are in place. `/quote` remains separate; offline quote planning runs only in the browser.
 - `/workspace` — the original interactive walkthrough. Applicants, crew, sites, metrics and shifts are examples, not company facts or an authenticated session.
-- `/owner` — separate, gated owner access. Public visitors are never greeted as the owner or shown the owner assistant.
+- `/owner/hiring` — private, read-only hiring inbox. When configured, **Owner access** leads here. `/owner` otherwise retains its separate development gate. Public visitors are never greeted as the owner or shown the owner assistant.
 
 The public mark and script lettering are cropped from the supplied business-page artwork. Workplace photography is illustrative; it does not depict Andy, actual employees or customers. Font licenses are in `public/fonts`. No franchise affiliation is asserted. Branding is not a database migration, a domain rename or a production launch.
 
@@ -13,7 +13,7 @@ The public mark and script lettering are cropped from the supplied business-page
 
 ## Security
 
-See [SECURITY.md](SECURITY.md). Vulnerabilities should be reported privately through a GitHub security advisory; there is no staffed 24/7 contact yet. The system is a synthetic demonstration — do not enter real data, and see `RED_TEAM_REVIEW.md` and `LAUNCH_READINESS.md` for the gates that must pass before any real use. The example workspace labels its sample data; approved owners can review organization-scoped activity at `/owner/audit`.
+See [SECURITY.md](SECURITY.md). Vulnerabilities should be reported privately through a GitHub security advisory; there is no staffed 24/7 contact yet. All walkthroughs and development forms are synthetic. The only path designed for real submissions is the separately gated hiring desk; do not collect real data before completing [the hiring launch checklist](docs/hiring-launch.md). The example workspace labels its sample data; approved owners can review organization-scoped activity at `/owner/audit`.
 
 ## Run locally
 
@@ -24,7 +24,7 @@ npm install
 npm run dev
 ```
 
-Open http://localhost:3000. Run `npm test` for unit/local database tests, `npm run build` for a production build, `npm run test:production` after a build for fail-closed configuration checks, and `npm run test:e2e` for mocked browser tests (first run `npx playwright install chromium`). GitHub Actions runs these plus a dependency audit. See `PRODUCTION_READINESS_PROGRESS.md` and `LAUNCH_READINESS.md` for current results and remaining blockers.
+Open http://localhost:3000. Run `npm test` for unit/local database tests, `npm run build` for a production build, `npm run test:production` after a build for fail-closed configuration checks, and `npm run test:e2e` and (after the build) `npm run test:hiring-ui` for mocked browser tests (first run `npx playwright install chromium`). GitHub Actions runs these plus a dependency audit. See [the hiring runbook](docs/hiring-launch.md) for the separate live acceptance test.
 
 ## What the demo does
 
@@ -39,9 +39,15 @@ The **demo at `/workspace` is not a secure or production-ready system**. Its own
 
 Before launch, confirm branding/franchise permissions, actual services and territory, site screening requirements, training sources and translations, and approved contact details. Implement passkeys and server-side authorization, database row-level security, consent and SMS registration, secure queues and atomic shift claims, privacy controls, and explicit approvals for external messages and sensitive actions. Review the dossier for the full requirements and open questions.
 
-## Intake foundation (not yet approved for production)
+## On-site crew applications
 
-The separate `/apply` and `/quote` pages and `/owner` inbox are the beginning of a real, persistent workflow. They are **off by default**. The demo at `/workspace` remains fictional and is not connected to the inbox. Intake and development email-link login now fail closed whenever `NODE_ENV=production`, even if their flags are set. They can only be enabled for a controlled development/test environment; do not expose that environment publicly or enter real data. No project has been selected or modified, and nothing has been deployed.
+Careers uses `/apply` (or `/apply?lang=es`). The applicant can edit their answers before submitting. On a configured site, `/api/hiring/apply` verifies Turnstile and saves an application to the business’s private hiring inbox. The reviewer signs in at `/owner/hiring` with a provisioned account **and** an administrator-approved WebAuthn factor. No email, SMS, employee account, referral, onboarding record or example applicant is created. Closing hiring does not delete existing applications.
+
+**Operator setup, synthetic drill, privacy and rollback:** [docs/hiring-launch.md](docs/hiring-launch.md). Installing the code or just setting `INTAKE_ENABLED` does not open hiring.
+
+## Development intake foundation (test data only)
+
+In development, the shared `/apply` and `/quote` test forms use `/api/intake` and the legacy `/owner` inbox. They are **off by default**. The demo at `/workspace` remains fictional and is not connected to the inbox. Shared demo intake and development email-link login fail closed whenever `NODE_ENV=production`, even if their flags are set. They can only be enabled for a controlled development/test environment; do not expose that environment publicly or enter real data.
 
 - The two forms validate on the server, use an explicit Turnstile verification action and hostname, cap request body size, and insert using a server-only service key. The application has optional job-related experience questions and a review/edit step before submission; optional answers are stored with the applicant and visible in the protected owner inbox. The owner email does not include these additional answers. An idempotency key reconciles retries with the same request ID and validated content; it does not guarantee exactly-once submission across tabs or lost sessions. The application collects optional SMS consent, consent timestamp and wording version, plus the form language. It does not send any messages. Quote requests do not grant SMS consent.
 - Owner accounts must exist in Supabase Auth **and** have a manually provisioned `owner_memberships` row. The inbox uses the signed-in user's session, not the service key; Postgres RLS and column grants restrict reads and updates. Status and clearance changes are recorded in the audit table without copying contact details. A development-only owner action can atomically mark an applicant hired and start an onboarding preparation record; no employee account, welcome message, verification, real training or schedule is created. The inbox uses independent newest-first keyset pagination for applications and quotes (25 per page), including a timestamp/ID tie-breaker. It still requires testing against an approved live Supabase project.
@@ -61,7 +67,7 @@ Implement passkeys, device approval, session controls and step-up checks; comple
 
 ## Application emails to the owner (disabled by default)
 
-A submitted application creates a notification record in the same database transaction. The application response does not depend on email delivery. After the response, the server attempts an immediate send; a separate scheduler is **required** for recovery and retry. An email contains first name, phone, area, availability, transportation, languages and referral, so the authorized owner can read it and call from a phone without signing into the website. The email links to the protected inbox for decisions; there are no unprotected hire/pass links. Provider acceptance is not proof that an email reached a phone or inbox. Phone notification settings depend on the owner's email app.
+On the **development** `/api/intake` path only, a submitted application creates a notification record in the same transaction. Production hiring does not use this outbox. The application response does not depend on email delivery. After the response, the server attempts an immediate send; a separate scheduler is **required** for recovery and retry. An email contains first name, phone, area, availability, transportation, languages and referral, so the authorized owner can read it and call from a phone without signing into the website. The email links to the protected inbox for decisions; there are no unprotected hire/pass links. Provider acceptance is not proof that an email reached a phone or inbox. Phone notification settings depend on the owner's email app.
 
 Before using this with real applicants:
 

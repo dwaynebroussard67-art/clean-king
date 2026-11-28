@@ -2,7 +2,7 @@
 
 ## Status
 
-This repository contains a **demonstration system** for a fictional cleaning business. It is not approved to store or process real applicant, employee, customer, school, patient, or operational data, and it is not an approved production deployment. Intake, referrals, notifications, and the owner assistant are disabled by default and fail closed in production builds.
+The public LCJ site includes a fictional example workspace. Shared demo intake, owner email links, referrals, notifications and the owner assistant are not for real data and stay closed in production. There is a **separately gated, application-only** hiring path: do not open it or submit real applicant data until the identity, WebAuthn, privacy, abuse controls and live synthetic drill in [the hiring launch checklist](docs/hiring-launch.md) have been verified. Installing code/migrations grants no reviewer access and does not open hiring.
 
 ## Reporting a vulnerability
 
@@ -21,7 +21,7 @@ Out of scope: attacks against the public internet at large, social engineering, 
 ## Safe handling rules for anyone working in this repository
 
 - Never commit secrets, `.env` files, service-role keys, or real applicant/employee/customer data.
-- Never enable intake, referrals, notifications, email-link login, or the assistant against real people without a reviewed, approved test project and the gates in `LAUNCH_READINESS.md`.
+- Never enable the development intake, referrals, notifications, email-link login or assistant against real people. Use only the documented, narrowly scoped production path for approved hiring.
 - Treat the owner emergency stop as a one-way safety control: it must remain effective for every owner-facing path.
 - The full red-team findings and required launch gates are recorded in `RED_TEAM_REVIEW.md`, `LAUNCH_READINESS.md`, and `PRODUCTION_READINESS_PROGRESS.md`.
 

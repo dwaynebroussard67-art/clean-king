@@ -1,55 +1,519 @@
 'use client';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import Script from 'next/script';
+import { intakeCopy as copy } from './intake-copy.mjs';
+import ApplicationSummary from './application-summary';
 import { isValidPhone } from '../../lib/validation.mjs';
 import { normalizeReferralCode } from '../../lib/referrals.mjs';
 import { getRequestId, clearRequestId } from '../../lib/idempotency.mjs';
-const sessionStore = () => { try { return window.sessionStorage; } catch { return null; } };
-const copy={
- en:{language:'Español',application:'Join the crew.',applicationSub:'Tell us a little about yourself. Your application goes to the owner for review.',quote:'Let’s talk about your space.',quoteSub:'Tell us what you need and the owner can follow up.',firstName:'First name',phone:'Mobile phone',area:'Your area or town',shifts:'When are you available?',days:'Days',nights:'Nights',weekends:'Weekends',transport:'Do you have transportation?',choose:'Select one',yes:'Yes',no:'No',languages:'Languages you speak',english:'English',spanish:'Spanish',referrer:'Who referred you? (optional)',consent:'Optional: I agree to receive application-related text messages at this number. Message and data rates may apply; reply STOP to opt out, HELP for help. Consent is not a condition of employment.',building:'Building type',school:'School',clinic:'Clinic',hospital:'Hospital',office:'Office',other:'Other',size:'Approximate building size',sizeHint:'For example: 10,000 square feet, or unsure',frequency:'How often do you need cleaning?',daily:'Daily',weekly:'Weekly',custom:'Other schedule',unsure:'Not sure yet',name:'Contact name',email:'Email',sendApplication:'Submit application',sendQuote:'Send request',sending:'Sending…',successApp:'Your application was received. Thank you!',successQuote:'Your request was received. Thank you!',error:'Something went wrong. Check the fields and verification, then try again.',conflict:'A previous submission may have been received. Starting a new request may create a duplicate; contact the owner if you are unsure.',startNew:'Start a new request (clears this form)',verification:'Complete the verification before submitting.',shiftsRequired:'Choose at least one available shift.',languagesRequired:'Choose at least one language.',phoneInvalid:'Enter a phone number with 10 to 15 digits.',privacy:'Please do not include student, patient, or other sensitive information.',required:'Required unless marked optional.',offlineApplication:'Online applications are not open on this site yet. You can explore the example hiring workspace below.',offlineQuote:'Use the planner below to outline your needs. It does not send a request or calculate a price.',disabled:'Intake is not available yet. Please check back later.', exploreExamples:'Explore the example workspace',back:'Back to workspace',referralCode:'Invitation code (optional)',referralHelp:'A referral code credits a team member. It does not access your personal information.',referralInvalid:'This invitation is invalid, expired or already used. Check the code or remove it to apply without a referral.',referralUnavailable:'Referral invitations are unavailable right now. You can remove this invitation and apply without it.',removeReferral:'Remove invitation',videoSoon:'Optional 30-second video introductions are coming soon. No video is required to apply.',experienceHeading:'A little about your experience (optional)',experienceLevel:'Professional cleaning experience',none:'No professional experience',under_one:'Less than one year',one_to_three:'One to three years',over_three:'More than three years',commercialExperience:'Have you worked in commercial cleaning?',residentialExperience:'Have you worked in residential cleaning?',equipmentExperience:'Have you used professional cleaning equipment?',trainingWillingness:'Are you willing to complete company training?',notProvided:'Not provided',reviewApplication:'Review application',reviewHeading:'Review your application',editApplication:'Edit application',textConsent:'Text message consent',invitationIncluded:'Invitation code included',yesIncluded:'Included',noIncluded:'Not included'},
- es:{language:'English',application:'Únete al equipo.',applicationSub:'Cuéntanos un poco sobre ti. Tu solicitud irá al dueño para revisión.',quote:'Hablemos de tu espacio.',quoteSub:'Cuéntanos lo que necesitas y el dueño podrá comunicarse contigo.',firstName:'Nombre',phone:'Teléfono móvil',area:'Tu zona o ciudad',shifts:'¿Cuándo estás disponible?',days:'Días',nights:'Noches',weekends:'Fines de semana',transport:'¿Tienes transporte?',choose:'Selecciona una opción',yes:'Sí',no:'No',languages:'Idiomas que hablas',english:'Inglés',spanish:'Español',referrer:'¿Quién te recomendó? (opcional)',consent:'Opcional: acepto recibir mensajes de texto relacionados con mi solicitud en este número. Pueden aplicarse tarifas de mensajes y datos; responde STOP para cancelar o HELP para ayuda. El consentimiento no es condición de empleo.',building:'Tipo de edificio',school:'Escuela',clinic:'Clínica',hospital:'Hospital',office:'Oficina',other:'Otro',size:'Tamaño aproximado del edificio',sizeHint:'Por ejemplo: 10,000 pies cuadrados, o no sé',frequency:'¿Con qué frecuencia necesitas limpieza?',daily:'Diariamente',weekly:'Semanalmente',custom:'Otro horario',unsure:'Aún no sé',name:'Nombre de contacto',email:'Correo electrónico',sendApplication:'Enviar solicitud',sendQuote:'Enviar petición',sending:'Enviando…',successApp:'Recibimos tu solicitud. ¡Gracias!',successQuote:'Recibimos tu petición. ¡Gracias!',error:'Hubo un problema. Revisa los campos y la verificación e inténtalo de nuevo.',conflict:'Es posible que se haya recibido una solicitud anterior. Empezar una nueva puede crear un duplicado; contacta al dueño si tienes dudas.',startNew:'Empezar una nueva solicitud (borra este formulario)',verification:'Completa la verificación antes de enviar.',shiftsRequired:'Selecciona al menos un turno disponible.',languagesRequired:'Selecciona al menos un idioma.',phoneInvalid:'Escribe un número de teléfono con 10 a 15 dígitos.',privacy:'No incluyas información de estudiantes, pacientes u otra información sensible.',required:'Obligatorio salvo que se indique opcional.',offlineApplication:'Este sitio aún no recibe solicitudes de empleo. Puedes explorar el espacio de contratación de ejemplo.',offlineQuote:'Usa el planificador para describir tus necesidades. No envía solicitudes ni calcula precios.',disabled:'Las solicitudes aún no están disponibles. Vuelve más tarde.', exploreExamples:'Explorar el espacio de ejemplo',back:'Volver al espacio',referralCode:'Código de invitación (opcional)',referralHelp:'El código reconoce a un miembro del equipo. No accede a tu información personal.',referralInvalid:'Esta invitación no es válida, venció o ya se usó. Revisa el código o elimínalo para solicitar sin referencia.',referralUnavailable:'Las invitaciones no están disponibles ahora. Puedes eliminar la invitación y solicitar sin ella.',removeReferral:'Eliminar invitación',videoSoon:'Próximamente podrás añadir un video opcional de 30 segundos. No se requiere video para solicitar.',experienceHeading:'Cuéntanos tu experiencia (opcional)',experienceLevel:'Experiencia profesional en limpieza',none:'Sin experiencia profesional',under_one:'Menos de un año',one_to_three:'De uno a tres años',over_three:'Más de tres años',commercialExperience:'¿Has trabajado en limpieza comercial?',residentialExperience:'¿Has trabajado en limpieza residencial?',equipmentExperience:'¿Has usado equipo de limpieza profesional?',trainingWillingness:'¿Estás dispuesto a completar la capacitación de la empresa?',notProvided:'Sin respuesta',reviewApplication:'Revisar solicitud',reviewHeading:'Revisa tu solicitud',editApplication:'Editar solicitud',textConsent:'Consentimiento para mensajes de texto',invitationIncluded:'Código de invitación',yesIncluded:'Incluido',noIncluded:'No incluido'}
-};
-export default function IntakeForm({kind,siteKey,lang='en',referralsEnabled=false}){
- const t=copy[lang], [token,setToken]=useState(''), [state,setState]=useState('idle'), [scriptReady,setScriptReady]=useState(false), container=useRef(null), widget=useRef(null), requestId=useRef(null), [referralCode,setReferralCode]=useState(''), [reviewData,setReviewData]=useState(null), reviewHeading=useRef(null), formRef=useRef(null), sendLock=useRef(false);
- useEffect(()=>{if(reviewData)reviewHeading.current?.focus()},[reviewData]);
- useEffect(()=>{requestId.current=getRequestId(sessionStore(),kind,()=>crypto.randomUUID()); if(kind==='application' && location.hash.startsWith('#ref=')){setReferralCode(location.hash.slice(5)); history.replaceState(null,'',location.pathname+location.search)}},[kind,referralsEnabled]);
- const renderWidget=useCallback(()=>{
-  if (!siteKey || !scriptReady || !container.current || !window.turnstile || widget.current !== null) return;
-  widget.current=window.turnstile.render(container.current,{sitekey:siteKey, action:kind, callback:setToken, 'expired-callback':()=>setToken(''), 'error-callback':()=>setToken('')});
- },[siteKey,scriptReady,kind]);
- useEffect(()=>{renderWidget(); return ()=>{if(widget.current!==null && window.turnstile){window.turnstile.remove(widget.current);widget.current=null}}},[renderWidget]);
- async function submit(e){
-  e.preventDefault(); if(state==='sending'||state==='conflict'||sendLock.current)return;
-  const f=new FormData(e.currentTarget);
-  if(kind==='application' && f.getAll('shifts').length===0){setState('shiftsRequired');return}
-  if(kind==='application' && f.getAll('languages').length===0){setState('languagesRequired');return}
-  const phone=String(f.get('phone')||'').trim();
-  if(!isValidPhone(phone)){setState('phoneInvalid');return}
-  if(kind==='application' && referralCode.trim() && !referralsEnabled){setState('referralUnavailable');return}
-  if(kind==='application' && referralCode.trim() && !normalizeReferralCode(referralCode)){setState('referralInvalid');return}
-  const data=kind==='application'?{firstName:f.get('firstName'),phone:f.get('phone'),area:f.get('area'),shifts:f.getAll('shifts'),transportation:f.get('transportation'),languages:f.getAll('languages'),referrer:f.get('referrer'),referralCode:referralCode.trim(),experienceLevel:f.get('experienceLevel')||null,commercialExperience:f.get('commercialExperience')||null,residentialExperience:f.get('residentialExperience')||null,equipmentExperience:f.get('equipmentExperience')||null,trainingWillingness:f.get('trainingWillingness')||null,smsConsent:f.get('smsConsent')==='on'}:{buildingType:f.get('buildingType'),size:f.get('size'),frequency:f.get('frequency'),name:f.get('name'),phone:f.get('phone'),email:f.get('email')};
-  if(kind==='application'&&!reviewData){setReviewData(data);setState('idle');return}
-  if(!token){setState('verification');return}
-  if(!requestId.current){setState('error');return}
-  sendLock.current=true;setState('sending');
-  const controller=new AbortController(), timer=setTimeout(()=>controller.abort(),15000);
-  const resetVerification=()=>{setToken('');try{if(widget.current!==null)window.turnstile?.reset(widget.current)}catch{/* retry requires a fresh verification */}};
+const sessionStore = () => {
   try {
-   const res=await fetch('/api/intake',{method:'POST',headers:{'Content-Type':'application/json'},signal:controller.signal,body:JSON.stringify({kind,formLanguage:lang,requestId:requestId.current,token,data:kind==='application'?reviewData:data})});
-   if(res.status===422){setReviewData(null);setState('referralInvalid');resetVerification();return}
-   if(res.status===409){setState('conflict');resetVerification();return}
-   if(!res.ok)throw new Error();
-   clearRequestId(sessionStore(),kind,requestId.current);setState('success');
-  } catch {setState('error');resetVerification()}
-  finally {clearTimeout(timer);sendLock.current=false}
- }
- return <><div className="public-card"><div className="mini-label">{kind==='application'?'APPLICATION / SOLICITUD':'QUOTE / COTIZACIÓN'}</div><h1>{kind==='application'?t.application:t.quote}</h1><p className="public-intro">{kind==='application'?(siteKey?t.applicationSub:t.offlineApplication):(siteKey?t.quoteSub:t.offlineQuote)}</p>{!siteKey?<div className="inline-notice">{t.disabled} <a href={kind==='application'?'/workspace#hiring':'/workspace#services'}>{t.exploreExamples}</a></div>:state==='success'?<div className="intake-success" role="status">✓ {kind==='application'?t.successApp:t.successQuote}</div>:<form className="public-form" ref={formRef} onSubmit={submit}>
- <p className="form-note">{lang==='es'?'Formulario de prueba: utiliza solo datos ficticios.':'Test form: use fictional information only.'} {t.required}</p>{kind==='application'?<><div className="application-fields" hidden={!!reviewData}>{!referralsEnabled&&referralCode&&<div className="inline-notice">{t.referralUnavailable} <button type="button" onClick={()=>{setReferralCode('');setState('idle')}}>{t.removeReferral}</button></div>}{referralsEnabled&&<><label>{t.referralCode}<input name="referralCode" value={referralCode} onChange={e=>setReferralCode(e.target.value)} maxLength={64} autoComplete="off" spellCheck={false}/></label><p className="form-note">{t.referralHelp}</p></>}<label>{t.firstName}<input name="firstName" required maxLength={80} autoComplete="given-name"/></label><label>{t.phone}<input name="phone" type="tel" required maxLength={25} autoComplete="tel"/></label><label>{t.area}<input name="area" required maxLength={100}/></label><fieldset><legend>{t.shifts}</legend><div className="checkbox-group">{['days','nights','weekends'].map(x=><label key={x}><input type="checkbox" name="shifts" value={x}/>{t[x]}</label>)}</div></fieldset><label>{t.transport}<select name="transportation" required defaultValue=""><option value="" disabled>{t.choose}</option><option value="yes">{t.yes}</option><option value="no">{t.no}</option></select></label><fieldset><legend>{t.languages}</legend><div className="checkbox-group"><label><input type="checkbox" name="languages" value="en"/>{t.english}</label><label><input type="checkbox" name="languages" value="es"/>{t.spanish}</label></div></fieldset><label>{t.referrer}<input name="referrer" maxLength={100}/></label><div className="experience-fields"><h2>{t.experienceHeading}</h2><label>{t.experienceLevel}<select name="experienceLevel" defaultValue=""><option value="">{t.notProvided}</option>{['none','under_one','one_to_three','over_three'].map(x=><option value={x} key={x}>{t[x]}</option>)}</select></label>{['commercialExperience','residentialExperience','equipmentExperience','trainingWillingness'].map(key=><label key={key}>{t[key]}<select name={key} defaultValue=""><option value="">{t.notProvided}</option>{(key==='trainingWillingness'?['yes','no','unsure']:['yes','no']).map(x=><option value={x} key={x}>{t[x]}</option>)}</select></label>)}</div><label className="consent"><input type="checkbox" name="smsConsent"/>{t.consent}</label><p className="form-note">{t.videoSoon}</p></div>{reviewData&&<section className="application-review" aria-labelledby="review-heading"><h2 id="review-heading" tabIndex={-1} ref={reviewHeading}>{t.reviewHeading}</h2><Review data={reviewData} t={t}/><button type="button" className="btn light" onClick={()=>{setReviewData(null);setState('idle');requestAnimationFrame(()=>formRef.current?.querySelector('[name=firstName]')?.focus())}}>{t.editApplication}</button></section>}</>:<><label>{t.building}<select name="buildingType" required defaultValue=""><option value="" disabled>{t.choose}</option>{['school','clinic','hospital','office','other'].map(x=><option value={x} key={x}>{t[x]}</option>)}</select></label><label>{t.size}<input name="size" required maxLength={80} placeholder={t.sizeHint}/></label><label>{t.frequency}<select name="frequency" required defaultValue=""><option value="" disabled>{t.choose}</option>{['daily','weekly','custom','unsure'].map(x=><option value={x} key={x}>{t[x]}</option>)}</select></label><label>{t.name}<input name="name" required maxLength={100} autoComplete="name"/></label><label>{t.phone}<input name="phone" type="tel" required maxLength={25} autoComplete="tel"/></label><label>{t.email}<input name="email" type="email" required maxLength={254} autoComplete="email"/></label></>}
- <p className="form-note">{t.privacy}</p><div ref={container}/>{['shiftsRequired','languagesRequired','phoneInvalid','verification','referralInvalid','referralUnavailable'].includes(state)&&<p className="form-error" role="alert">{t[state]}</p>}{state==='error'&&<p className="form-error" role="alert">{t.error}</p>}{state==='conflict'&&<><p className="form-error" role="alert">{t.conflict}</p><button type="button" className="btn light" onClick={()=>{clearRequestId(sessionStore(),kind,requestId.current);window.location.reload()}}>{t.startNew}</button></>}<button className="btn dark public-submit" disabled={state==='sending'||state==='conflict'}>{state==='sending'?t.sending:kind==='application'?(reviewData?t.sendApplication:t.reviewApplication):t.sendQuote}</button></form>}</div>{siteKey&&<Script src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit" strategy="afterInteractive" onReady={()=>setScriptReady(true)}/>}</>
+    return window.sessionStorage;
+  } catch {
+    return null;
+  }
+};
+export default function IntakeForm({
+  kind,
+  siteKey,
+  lang = 'en',
+  referralsEnabled = false,
+  liveHiring = false,
+  hiringContact,
+}) {
+  const t = copy[lang],
+    [token, setToken] = useState(''),
+    [state, setState] = useState('idle'),
+    [scriptReady, setScriptReady] = useState(false),
+    container = useRef(null),
+    widget = useRef(null),
+    requestId = useRef(null),
+    [referralCode, setReferralCode] = useState(''),
+    [reviewData, setReviewData] = useState(null),
+    reviewHeading = useRef(null),
+    formRef = useRef(null),
+    sendLock = useRef(false);
+  useEffect(() => {
+    if (reviewData) reviewHeading.current?.focus();
+  }, [reviewData]);
+  useEffect(() => {
+    requestId.current = getRequestId(sessionStore(), kind, () => crypto.randomUUID());
+    if (kind === 'application' && location.hash.startsWith('#ref=')) {
+      if (!liveHiring) setReferralCode(location.hash.slice(5));
+      history.replaceState(null, '', location.pathname + location.search);
+    }
+  }, [kind, liveHiring]);
+  const renderWidget = useCallback(() => {
+    if (!siteKey || !scriptReady || !container.current || !window.turnstile || widget.current !== null)
+      return;
+    widget.current = window.turnstile.render(container.current, {
+      sitekey: siteKey,
+      action: kind,
+      callback: setToken,
+      'expired-callback': () => setToken(''),
+      'error-callback': () => setToken(''),
+    });
+  }, [siteKey, scriptReady, kind]);
+  useEffect(() => {
+    renderWidget();
+    return () => {
+      if (widget.current !== null && window.turnstile) {
+        window.turnstile.remove(widget.current);
+        widget.current = null;
+      }
+    };
+  }, [renderWidget]);
+  async function submit(e) {
+    e.preventDefault();
+    if (state === 'sending' || state === 'conflict' || sendLock.current) return;
+    const f = new FormData(e.currentTarget);
+    if (kind === 'application' && f.getAll('shifts').length === 0) {
+      setState('shiftsRequired');
+      return;
+    }
+    if (kind === 'application' && f.getAll('languages').length === 0) {
+      setState('languagesRequired');
+      return;
+    }
+    const phone = String(f.get('phone') || '').trim();
+    if (!isValidPhone(phone)) {
+      setState('phoneInvalid');
+      return;
+    }
+    if (kind === 'application' && referralCode.trim() && !referralsEnabled) {
+      setState('referralUnavailable');
+      return;
+    }
+    if (kind === 'application' && referralCode.trim() && !normalizeReferralCode(referralCode)) {
+      setState('referralInvalid');
+      return;
+    }
+    const data =
+      kind === 'application'
+        ? {
+            firstName: f.get('firstName'),
+            phone: f.get('phone'),
+            area: f.get('area'),
+            shifts: f.getAll('shifts'),
+            transportation: f.get('transportation'),
+            languages: f.getAll('languages'),
+            referrer: f.get('referrer') || '',
+            referralCode: referralCode.trim(),
+            experienceLevel: f.get('experienceLevel') || null,
+            commercialExperience: f.get('commercialExperience') || null,
+            residentialExperience: f.get('residentialExperience') || null,
+            equipmentExperience: f.get('equipmentExperience') || null,
+            trainingWillingness: f.get('trainingWillingness') || null,
+            smsConsent: f.get('smsConsent') === 'on',
+          }
+        : {
+            buildingType: f.get('buildingType'),
+            size: f.get('size'),
+            frequency: f.get('frequency'),
+            name: f.get('name'),
+            phone: f.get('phone'),
+            email: f.get('email'),
+          };
+    if (kind === 'application' && !reviewData) {
+      setReviewData(data);
+      setState('idle');
+      return;
+    }
+    if (!token) {
+      setState('verification');
+      return;
+    }
+    if (!requestId.current) {
+      setState('error');
+      return;
+    }
+    sendLock.current = true;
+    setState('sending');
+    const controller = new AbortController(),
+      timer = setTimeout(() => controller.abort(), 15000);
+    const resetVerification = () => {
+      setToken('');
+      try {
+        if (widget.current !== null) window.turnstile?.reset(widget.current);
+      } catch {
+        /* retry requires a fresh verification */
+      }
+    };
+    try {
+      const res = await fetch(liveHiring ? '/api/hiring/apply' : '/api/intake', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        signal: controller.signal,
+        body: JSON.stringify({
+          kind,
+          formLanguage: lang,
+          requestId: requestId.current,
+          token,
+          data: kind === 'application' ? reviewData : data,
+        }),
+      });
+      if (res.status === 422) {
+        setReviewData(null);
+        setState('referralInvalid');
+        resetVerification();
+        return;
+      }
+      if (res.status === 409) {
+        setState('conflict');
+        resetVerification();
+        return;
+      }
+      if (res.status === 429) {
+        setState('limited');
+        resetVerification();
+        return;
+      }
+      if (!res.ok || (liveHiring && (await res.json()).ok !== true)) throw new Error();
+      clearRequestId(sessionStore(), kind, requestId.current);
+      setReviewData(null);
+      setToken('');
+      setState('success');
+    } catch {
+      setState('error');
+      resetVerification();
+    } finally {
+      clearTimeout(timer);
+      sendLock.current = false;
+    }
+  }
+  return (
+    <>
+      <div className="public-card">
+        <div className="mini-label">
+          {kind === 'application' ? 'APPLICATION / SOLICITUD' : 'QUOTE / COTIZACIÓN'}
+        </div>
+        <h1>{kind === 'application' ? t.application : t.quote}</h1>
+        <p className="public-intro">
+          {kind === 'application'
+            ? siteKey
+              ? t.applicationSub
+              : t.offlineApplication
+            : siteKey
+              ? t.quoteSub
+              : t.offlineQuote}
+        </p>
+        {!siteKey ? (
+          <div className="inline-notice">
+            {kind === 'application' ? (
+              lang === 'es' ? (
+                'El formulario está cerrado.'
+              ) : (
+                'The application form is closed.'
+              )
+            ) : (
+              <>
+                {t.disabled} <a href="/workspace#services">{t.exploreExamples}</a>
+              </>
+            )}
+          </div>
+        ) : state === 'success' ? (
+          <div className="intake-success" role="status">
+            ✓ {kind === 'application' ? t.successApp : t.successQuote}
+            {liveHiring && (
+              <p>
+                {lang === 'es'
+                  ? 'La empresa revisará tu solicitud. Esto no crea una cuenta de empleado.'
+                  : 'LCJ will review your application. This does not create an employee account.'}
+              </p>
+            )}
+          </div>
+        ) : (
+          <form className="public-form" ref={formRef} onSubmit={submit}>
+            {liveHiring && <HiringNotice lang={lang} contact={hiringContact} />}
+            <p className="form-note">
+              {!liveHiring &&
+                (lang === 'es'
+                  ? 'Formulario de prueba: utiliza solo datos ficticios. '
+                  : 'Test form: use fictional information only. ')}
+              {t.required}
+            </p>
+            {kind === 'application' ? (
+              <>
+                <div className="application-fields" hidden={!!reviewData}>
+                  {!referralsEnabled && referralCode && (
+                    <div className="inline-notice">
+                      {t.referralUnavailable}{' '}
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setReferralCode('');
+                          setState('idle');
+                        }}
+                      >
+                        {t.removeReferral}
+                      </button>
+                    </div>
+                  )}
+                  {referralsEnabled && (
+                    <>
+                      <label>
+                        {t.referralCode}
+                        <input
+                          name="referralCode"
+                          value={referralCode}
+                          onChange={(e) => setReferralCode(e.target.value)}
+                          maxLength={64}
+                          autoComplete="off"
+                          spellCheck={false}
+                        />
+                      </label>
+                      <p className="form-note">{t.referralHelp}</p>
+                    </>
+                  )}
+                  <label>
+                    {t.firstName}
+                    <input name="firstName" required maxLength={80} autoComplete="given-name" />
+                  </label>
+                  <label>
+                    {t.phone}
+                    <input name="phone" type="tel" required maxLength={25} autoComplete="tel" />
+                  </label>
+                  <label>
+                    {t.area}
+                    <input name="area" required maxLength={100} />
+                  </label>
+                  <fieldset>
+                    <legend>{t.shifts}</legend>
+                    <div className="checkbox-group">
+                      {['days', 'nights', 'weekends'].map((x) => (
+                        <label key={x}>
+                          <input type="checkbox" name="shifts" value={x} />
+                          {t[x]}
+                        </label>
+                      ))}
+                    </div>
+                  </fieldset>
+                  <label>
+                    {t.transport}
+                    <select name="transportation" required defaultValue="">
+                      <option value="" disabled>
+                        {t.choose}
+                      </option>
+                      <option value="yes">{t.yes}</option>
+                      <option value="no">{t.no}</option>
+                    </select>
+                  </label>
+                  <fieldset>
+                    <legend>{t.languages}</legend>
+                    <div className="checkbox-group">
+                      <label>
+                        <input type="checkbox" name="languages" value="en" />
+                        {t.english}
+                      </label>
+                      <label>
+                        <input type="checkbox" name="languages" value="es" />
+                        {t.spanish}
+                      </label>
+                    </div>
+                  </fieldset>
+                  {!liveHiring && (
+                    <label>
+                      {t.referrer}
+                      <input name="referrer" maxLength={100} />
+                    </label>
+                  )}
+                  <div className="experience-fields">
+                    <h2>{t.experienceHeading}</h2>
+                    <label>
+                      {t.experienceLevel}
+                      <select name="experienceLevel" defaultValue="">
+                        <option value="">{t.notProvided}</option>
+                        {['none', 'under_one', 'one_to_three', 'over_three'].map((x) => (
+                          <option value={x} key={x}>
+                            {t[x]}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                    {[
+                      'commercialExperience',
+                      'residentialExperience',
+                      'equipmentExperience',
+                      'trainingWillingness',
+                    ].map((key) => (
+                      <label key={key}>
+                        {t[key]}
+                        <select name={key} defaultValue="">
+                          <option value="">{t.notProvided}</option>
+                          {(key === 'trainingWillingness' ? ['yes', 'no', 'unsure'] : ['yes', 'no']).map(
+                            (x) => (
+                              <option value={x} key={x}>
+                                {t[x]}
+                              </option>
+                            )
+                          )}
+                        </select>
+                      </label>
+                    ))}
+                  </div>
+                  {!liveHiring && (
+                    <>
+                      <label className="consent">
+                        <input type="checkbox" name="smsConsent" />
+                        {t.consent}
+                      </label>
+                      <p className="form-note">{t.videoSoon}</p>
+                    </>
+                  )}
+                </div>
+                {reviewData && (
+                  <section className="application-review" aria-labelledby="review-heading">
+                    <h2 id="review-heading" tabIndex={-1} ref={reviewHeading}>
+                      {t.reviewHeading}
+                    </h2>
+                    <ApplicationSummary data={reviewData} lang={lang} demoFields={!liveHiring} />
+                    <button
+                      type="button"
+                      className="btn light"
+                      onClick={() => {
+                        setReviewData(null);
+                        setState('idle');
+                        requestAnimationFrame(() =>
+                          formRef.current?.querySelector('[name=firstName]')?.focus()
+                        );
+                      }}
+                    >
+                      {t.editApplication}
+                    </button>
+                  </section>
+                )}
+              </>
+            ) : (
+              <>
+                <label>
+                  {t.building}
+                  <select name="buildingType" required defaultValue="">
+                    <option value="" disabled>
+                      {t.choose}
+                    </option>
+                    {['school', 'clinic', 'hospital', 'office', 'other'].map((x) => (
+                      <option value={x} key={x}>
+                        {t[x]}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <label>
+                  {t.size}
+                  <input name="size" required maxLength={80} placeholder={t.sizeHint} />
+                </label>
+                <label>
+                  {t.frequency}
+                  <select name="frequency" required defaultValue="">
+                    <option value="" disabled>
+                      {t.choose}
+                    </option>
+                    {['daily', 'weekly', 'custom', 'unsure'].map((x) => (
+                      <option value={x} key={x}>
+                        {t[x]}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <label>
+                  {t.name}
+                  <input name="name" required maxLength={100} autoComplete="name" />
+                </label>
+                <label>
+                  {t.phone}
+                  <input name="phone" type="tel" required maxLength={25} autoComplete="tel" />
+                </label>
+                <label>
+                  {t.email}
+                  <input name="email" type="email" required maxLength={254} autoComplete="email" />
+                </label>
+              </>
+            )}
+            <p className="form-note">{t.privacy}</p>
+            <div ref={container} />
+            {[
+              'shiftsRequired',
+              'languagesRequired',
+              'phoneInvalid',
+              'verification',
+              'referralInvalid',
+              'referralUnavailable',
+            ].includes(state) && (
+              <p className="form-error" role="alert">
+                {t[state]}
+              </p>
+            )}
+            {state === 'limited' && (
+              <p className="form-error" role="alert">
+                {lang === 'es'
+                  ? 'Se alcanzó el límite de solicitudes. Vuelve a intentarlo más tarde.'
+                  : 'The application limit has been reached. Please try again later.'}
+              </p>
+            )}
+            {state === 'error' && (
+              <p className="form-error" role="alert">
+                {t.error}
+              </p>
+            )}
+            {state === 'conflict' && (
+              <>
+                <p className="form-error" role="alert">
+                  {t.conflict}
+                </p>
+                <button
+                  type="button"
+                  className="btn light"
+                  onClick={() => {
+                    clearRequestId(sessionStore(), kind, requestId.current);
+                    window.location.reload();
+                  }}
+                >
+                  {t.startNew}
+                </button>
+              </>
+            )}
+            <button className="btn dark public-submit" disabled={state === 'sending' || state === 'conflict'}>
+              {state === 'sending'
+                ? t.sending
+                : kind === 'application'
+                  ? reviewData
+                    ? t.sendApplication
+                    : t.reviewApplication
+                  : t.sendQuote}
+            </button>
+          </form>
+        )}
+      </div>
+      {siteKey && (
+        <Script
+          src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit"
+          strategy="afterInteractive"
+          onReady={() => setScriptReady(true)}
+        />
+      )}
+    </>
+  );
 }
 
-function Review({data:d,t}){
- const choices=value=>value?t[value]||value:t.notProvided;
- const rows=[[t.firstName,d.firstName],[t.phone,d.phone],[t.area,d.area],[t.shifts,d.shifts.map(x=>t[x]).join(', ')],[t.transport,choices(d.transportation)],[t.languages,d.languages.map(x=>x==='en'?t.english:t.spanish).join(', ')],[t.referrer,d.referrer||t.notProvided],[t.invitationIncluded,d.referralCode?t.yesIncluded:t.noIncluded],[t.experienceLevel,choices(d.experienceLevel)],[t.commercialExperience,choices(d.commercialExperience)],[t.residentialExperience,choices(d.residentialExperience)],[t.equipmentExperience,choices(d.equipmentExperience)],[t.trainingWillingness,choices(d.trainingWillingness)],[t.textConsent,d.smsConsent?t.yes:t.no]];
- return <dl>{rows.map(([label,value])=><div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>;
+function HiringNotice({ lang, contact }) {
+  const es = lang === 'es';
+  return (
+    <aside className="hiring-notice" aria-label={es ? 'Privacidad de tu solicitud' : 'Application privacy'}>
+      <strong>{es ? 'Antes de enviar tu solicitud' : 'Before you apply'}</strong>
+      <p>
+        {es
+          ? 'LCJ guardará tus respuestas en su bandeja privada de contratación. El propietario puede llamarte para hablar de tu solicitud. No incluyas tu dirección exacta, identificación, datos bancarios ni información médica.'
+          : 'LCJ will save your answers in its private hiring inbox. The owner may call you about your application. Do not include your street address, ID numbers, banking details or medical information.'}
+      </p>
+      <details>
+        <summary>{es ? 'Privacidad y contacto' : 'Privacy and contact'}</summary>
+        <p>
+          {es
+            ? 'El sitio usa Supabase para guardar las solicitudes y Cloudflare Turnstile para verificar los envíos. No enviamos mensajes de texto automáticos. Para consultar, corregir o solicitar la eliminación de tus datos, escribe a '
+            : 'The site uses Supabase to store applications and Cloudflare Turnstile to verify submissions. We do not send automated texts. To ask about, correct or request deletion of your information, email '}
+          <a href={`mailto:${contact}`}>{contact}</a>.
+        </p>
+      </details>
+    </aside>
+  );
 }

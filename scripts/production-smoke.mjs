@@ -9,6 +9,7 @@ const port=socket.address().port;
 await new Promise(resolve=>socket.close(resolve));
 const env={...process.env,NODE_ENV:'production',PORT:String(port),APP_ORIGIN:'https://synthetic.example',
  INTAKE_ENABLED:'true',REFERRALS_ENABLED:'true',OWNER_EMAIL_LINK_ENABLED:'true',OWNER_ASSISTANT_ENABLED:'false',
+ HIRING_REVIEW_ENABLED:'false',HIRING_APPLICATIONS_ENABLED:'false',HIRING_CONTACT_EMAIL:'',
  APPLICATION_EMAIL_NOTIFICATIONS_ENABLED:'false',NEXT_PUBLIC_SUPABASE_URL:'https://example.supabase.co',
  NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY:'synthetic',SUPABASE_SERVICE_ROLE_KEY:'synthetic',
  NEXT_PUBLIC_TURNSTILE_SITE_KEY:'synthetic',TURNSTILE_SECRET_KEY:'synthetic',ASSISTANT_SECRET_KEY:'',
@@ -27,5 +28,8 @@ try{
  assert.equal(owner.status,200);assert.match(html,/Owner sign-in is not configured/);assert.match(owner.headers.get('cache-control')||'',/no-store/);
  const crew=await fetch(`${base}/crew/referrals`);assert.equal(crew.status,200);assert.match(await crew.text(),/Employee referrals are not available yet/);assert.match(crew.headers.get('cache-control')||'',/no-store/);
  const intake=await fetch(`${base}/api/intake`,{method:'POST',headers:{origin:'https://synthetic.example','content-type':'application/json'},body:'{}'});assert.equal(intake.status,503);
- console.log('Production guards: owner development login, referral pages and intake fail closed.');
+ const apply=await fetch(`${base}/apply`);assert.match(await apply.text(),/The application form is closed/);
+ const hiring=await fetch(`${base}/api/hiring/apply`,{method:'POST',headers:{origin:env.APP_ORIGIN,'content-type':'application/json'},body:'{}'});assert.equal(hiring.status,503);
+ const desk=await fetch(`${base}/owner/hiring`);assert.match(await desk.text(),/No applications are displayed/);assert.match(desk.headers.get('cache-control')||'',/no-store/);
+ console.log('Production defaults: both intake APIs, reviewer access, development login and referrals stay closed.');
 } finally { child.kill('SIGTERM'); }
