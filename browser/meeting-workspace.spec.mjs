@@ -69,7 +69,7 @@ test('Spanish workspace and map remain honest about example information',async({
 
 test('services and quote planning are interactive without producing or sending a quote',async({page})=>{
  const requests=[];page.on('request',req=>{if(new URL(req.url()).pathname.startsWith('/api/'))requests.push(req.url())});
- await page.goto('/#services');
+ await page.goto('/workspace#services');
  await expect(page.getByRole('heading',{name:'A cleaner place to do good work.'})).toBeVisible();
  await page.getByRole('button',{name:'View service'}).first().click();
  await expect(page.getByText('Learning spaces and shared areas')).toBeVisible();

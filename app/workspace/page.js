@@ -1,5 +1,6 @@
 import Dashboard from '../ui';
-import BubblesWidget from '../public/bubbles-widget';
 
-// The fictional platform workspace is retained separately from the business site.
-export default function WorkspacePage() { return <><Dashboard /><BubblesWidget /></>; }
+export const metadata = { title: 'Example owner workspace', robots: { index: false } };
+
+// The original, browser-memory walkthrough. Never an authenticated owner session.
+export default function Workspace() { return <Dashboard />; }

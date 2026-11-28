@@ -8,7 +8,7 @@ test('closed mobile navigation is inert and menu keeps and restores keyboard foc
  await page.keyboard.press('Escape');await expect(page.getByRole('button',{name:'Open menu'})).toBeFocused();
 });
 test('dialog traps focus, restores opener and supports review focus',async({page})=>{
- await page.goto('/#hiring');const opener=page.getByRole('button',{name:'Add example applicant'});await opener.click();
+ await page.goto('/workspace#hiring');const opener=page.getByRole('button',{name:'Add example applicant'});await opener.click();
  await expect(page.getByLabel('Fictional name')).toBeFocused();
  for(let i=0;i<16;i++){await page.keyboard.press('Tab');expect(await page.evaluate(()=>!!document.activeElement.closest('[role=dialog]'))).toBe(true)}
  await page.getByLabel('Fictional name').fill('Example');await page.getByLabel('Example town').fill('Example');await page.getByRole('button',{name:'Review example'}).click();

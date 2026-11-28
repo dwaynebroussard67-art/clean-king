@@ -1,52 +1,71 @@
 import Link from 'next/link';
+import { ArrowRight, ArrowUp, ArrowUpRight, Building2, Clock3, ContactRound, Plus, UsersRound } from 'lucide-react';
+import { brand, publicPath } from '../lib/brand.mjs';
 import PublicHeader from './public/header';
-import PublicAssistant from './public/public-assistant';
-import { defaultBrand } from '../lib/brand.mjs';
+import BrandLockup from './public/brand-lockup';
+import FieldHero from './public/field-hero';
+import { siteCopy } from './public/site-copy.mjs';
 
-const copy = {
-  en: {
-    preview: 'SITE PREVIEW · Business details and services are awaiting owner approval. Forms are not accepting submissions.',
-    eyebrow: 'A PEOPLE-FIRST APPROACH', hero1: 'A cleaner space.', hero2: 'A stronger team.',
-    intro: 'It starts with people. Discover a people-first approach to commercial cleaning.', quote: 'Request a quote', join: 'Join our team', photo: 'ILLUSTRATIVE PHOTO · NOT ACTUAL CREW', sitePhoto: 'ILLUSTRATIVE PHOTO · NOT AN ACTUAL SITE',
-    values: 'THE HEART OF OUR WORK', valuesTitle: 'People make the difference.', valuesText: 'Thoughtful work starts with a team that matters.',
-    services: '01 / WHAT WE DO', servicesTitle: 'A better environment', servicesEnd: 'starts here.', servicesText: 'Every workplace is different. Tell us about your space and the cleaning you’re looking for.', servicesPending: 'Specific services and areas served are awaiting owner approval.', discuss: 'Discuss your needs',
-    about: '02 / OUR APPROACH', aboutTitle: 'Our people', aboutEnd: 'are our assets.', aboutText: 'Good work begins with people. That belief is at the heart of', aboutPending: 'Andy’s story will be added when he approves it.',
-    contact: '03 / LET’S CONNECT', contactTitle: 'Let’s talk about', contactEnd: 'your space.', contactText: 'Have a question or want to discuss your cleaning needs? Start with a quote request when intake is available.', contactPending: 'Contact information and hours are awaiting owner approval.',
-    help: 'Have a question?', servicesNav: 'Services', aboutNav: 'About', owner: 'Owner access', footer: 'Preview only · No real submissions',
-  },
-  es: {
-    preview: 'VISTA PREVIA · Los servicios y datos del negocio esperan aprobación. Los formularios no reciben solicitudes.',
-    eyebrow: 'UN ENFOQUE CENTRADO EN LAS PERSONAS', hero1: 'Un espacio más limpio.', hero2: 'Un equipo más fuerte.',
-    intro: 'Todo comienza con las personas. Descubre un enfoque de limpieza comercial centrado en ellas.', quote: 'Solicitar cotización', join: 'Únete al equipo', photo: 'FOTO ILUSTRATIVA · NO ES PERSONAL REAL', sitePhoto: 'FOTO ILUSTRATIVA · NO ES UN LUGAR REAL',
-    values: 'EL CORAZÓN DE NUESTRO TRABAJO', valuesTitle: 'Las personas marcan la diferencia.', valuesText: 'Un trabajo cuidadoso comienza con un equipo que importa.',
-    services: '01 / QUÉ HACEMOS', servicesTitle: 'Un mejor ambiente', servicesEnd: 'comienza aquí.', servicesText: 'Cada lugar de trabajo es diferente. Cuéntanos sobre tu espacio y la limpieza que necesitas.', servicesPending: 'Los servicios específicos y las áreas atendidas esperan la aprobación del propietario.', discuss: 'Cuéntanos lo que necesitas',
-    about: '02 / NUESTRO ENFOQUE', aboutTitle: 'Nuestra gente', aboutEnd: 'es nuestro mayor valor.', aboutText: 'El buen trabajo comienza con las personas. Esa convicción está en el corazón de', aboutPending: 'La historia de Andy se añadirá cuando él la apruebe.',
-    contact: '03 / HABLEMOS', contactTitle: 'Hablemos de', contactEnd: 'tu espacio.', contactText: '¿Tienes preguntas o quieres hablar de tus necesidades de limpieza? Solicita una cotización cuando el formulario esté disponible.', contactPending: 'La información de contacto y el horario esperan la aprobación del propietario.',
-    help: '¿Tienes preguntas?', servicesNav: 'Servicios', aboutNav: 'Nosotros', owner: 'Acceso del propietario', footer: 'Solo vista previa · No enviar datos reales',
-  },
-};
+const valueIcons = [UsersRound, ContactRound, Building2];
+const images = ['/images/office-space.webp', '/images/floor-care.webp', '/images/glass-care.webp'];
 
-export default async function Page({ searchParams }) {
-  const params = await searchParams;
-  const lang = params?.lang === 'es' ? 'es' : 'en';
-  const t = copy[lang];
-  const suffix = lang === 'es' ? '?lang=es' : '';
-  return <div className="lcj-site" lang={lang}>
-    <div className="lcj-preview">{t.preview}</div>
-    <PublicHeader lang={lang} />
-    <main>
-      <section className="lcj-hero"><div className="lcj-hero-inner">
-        <div className="lcj-eyebrow"><span /> {t.eyebrow}</div><h1>{t.hero1}<br/><em>{t.hero2}</em></h1>
-        <p>{defaultBrand.name}: {t.intro}</p>
-        <div className="lcj-actions"><Link className="lcj-button primary" href={`/quote${suffix}`}>{t.quote} <span>↗</span></Link><Link className="lcj-button secondary" href={`/apply${suffix}`}>{t.join} <span>→</span></Link></div>
-        <div className="lcj-hero-note"><span className="lcj-note-line" /> {defaultBrand.tagline}</div>
-      </div><div className="lcj-photo"><span>{t.photo}</span></div></section>
-      <section className="lcj-values" aria-label={t.aboutNav}><p>{t.values}</p><strong>{t.valuesTitle}</strong><span>{t.valuesText}</span></section>
-      <section className="lcj-section lcj-services" id="services"><div><div className="lcj-kicker">{t.services}</div><h2>{t.servicesTitle}<br/><em>{t.servicesEnd}</em></h2></div><div className="lcj-section-copy"><p>{t.servicesText}</p><p className="lcj-pending">{t.servicesPending}</p><Link className="lcj-text-link" href={`/quote${suffix}`}>{t.discuss} <span>↗</span></Link></div></section>
-      <section className="lcj-about" id="about"><div className="lcj-about-image"><span>{t.sitePhoto}</span></div><div className="lcj-about-copy"><div className="lcj-kicker">{t.about}</div><h2>{t.aboutTitle}<br/><em>{t.aboutEnd}</em></h2><p>{t.aboutText} {defaultBrand.name}.</p><p className="lcj-pending">{t.aboutPending}</p><Link className="lcj-text-link" href={`/apply${suffix}`}>{t.join} <span>↗</span></Link></div></section>
-      <section className="lcj-contact" id="contact"><div><div className="lcj-kicker">{t.contact}</div><h2>{t.contactTitle}<br/><em>{t.contactEnd}</em></h2><p>{t.contactText}</p><p className="lcj-pending">{t.contactPending}</p></div><Link className="lcj-button light" href={`/quote${suffix}`}>{t.quote} <span>↗</span></Link></section>
-      <section className="lcj-help" aria-label={t.help}><PublicAssistant lang={lang} /></section>
+export default async function Home({ searchParams }) {
+  const lang = (await searchParams)?.lang === 'es' ? 'es' : 'en';
+  const t = siteCopy[lang];
+  const quote = publicPath('/quote', lang);
+  return <div className="lcj-site" lang={lang} id="top">
+    <a className="lcj-skip" href="#main">{t.skip}</a>
+    <PublicHeader lang={lang} current="home" />
+    <main id="main">
+      <FieldHero lang={lang} />
+      <div className="lcj-values"><div className="lcj-wrap lcj-values-inner">
+        {t.values.map(([label, text], i) => { const Icon = valueIcons[i]; return <div className="lcj-value" key={label}>
+          <span className="lcj-value-icon"><Icon size={25} strokeWidth={1.6} aria-hidden="true" /></span>
+          <div><strong>{label}</strong><span>{text}</span></div>
+        </div>; })}
+      </div></div>
+      <section className="lcj-wrap lcj-guide lcj-section" id="services" aria-labelledby="guide-title">
+        <div className="lcj-kicker"><span />{t.serviceLabel}</div>
+        <div className="lcj-section-heading"><h2 id="guide-title">{t.serviceTitle}<em>.</em></h2><p>{t.serviceIntro}</p></div>
+        <div className="lcj-service-grid">
+          {t.serviceItems.map((item, i) => <article key={item.title} className="lcj-service-card">
+            <div className="lcj-service-photo"><img src={images[i]} loading="lazy" width="600" height="400" alt="" />
+              <span className="lcj-index">S <i>/</i> 0{i + 1}</span>
+            </div>
+            <div className="lcj-service-body"><div className="lcj-caption-label">{item.label}</div>
+              <h3>{item.title}</h3><p>{item.description}</p>
+              <details className="lcj-planning"><summary>{t.guideLabel}<Plus size={16} aria-hidden="true" /></summary>
+                <p>{item.detail}</p><Link href={quote}>{t.detailLink}<ArrowUpRight size={15} aria-hidden="true" /></Link>
+              </details>
+            </div>
+          </article>)}
+        </div>
+      </section>
+      <section className="lcj-people lcj-section" id="people" aria-labelledby="people-title">
+        <div className="lcj-wrap lcj-people-inner">
+          <div className="lcj-seal-panel"><div className="lcj-seal-field"><img src={brand.seal} width="260" height="260" loading="lazy" alt={`${brand.name} — ${brand.motto}`} /></div>
+            <div className="lcj-seal-caption"><span>LCJ <i>/</i> LA</span><span>{t.category}</span></div>
+          </div>
+          <div className="lcj-people-copy"><div className="lcj-kicker"><span />{t.peopleLabel}</div>
+            <h2 id="people-title">{t.peopleTitle}<em>.</em></h2>
+            <div className="lcj-byline"><span aria-hidden="true">AM</span><div><strong>{brand.owner}</strong><small>{t.ownerRole}</small></div></div>
+            <p>{t.ownerCopy}</p>
+            <details className="lcj-page-note"><summary><Clock3 size={16} aria-hidden="true" />{t.pageListing}<Plus size={15} aria-hidden="true" /></summary><p>{t.listingNote}</p></details>
+          </div>
+        </div>
+      </section>
+      <section className="lcj-wrap lcj-careers" aria-labelledby="careers-title">
+        <div><div className="lcj-kicker"><span />{t.careersLabel}</div><h2 id="careers-title">{t.careersTitle}</h2><p>{t.careersCopy}</p></div>
+        <Link className="lcj-button lcj-button-navy" href={publicPath('/apply', lang)}>{t.apply}<ArrowRight size={17} aria-hidden="true" /></Link>
+      </section>
     </main>
-    <footer className="lcj-footer"><div><strong>{defaultBrand.name}</strong><p>{defaultBrand.tagline}</p></div><div className="lcj-footer-links"><Link href={`${suffix || '/'}#services`}>{t.servicesNav}</Link><Link href={`${suffix || '/'}#about`}>{t.aboutNav}</Link><Link href={`/apply${suffix}`}>{t.join}</Link><Link href={`/quote${suffix}`}>{t.quote}</Link><Link href="/owner">{t.owner}</Link></div><small>{t.footer}</small></footer>
+    <footer className="lcj-footer"><div className="lcj-wrap">
+      <div className="lcj-footer-top"><Link href={publicPath('/', lang)} aria-label={brand.name}><BrandLockup /></Link>
+        <nav aria-label={lang === 'es' ? 'Enlaces del pie de página' : 'Footer links'}>
+          <Link href={quote}>{t.quote}</Link><Link href="/workspace">{t.workspace}</Link><Link href="/owner" prefetch={false}>{t.signIn}</Link>
+        </nav>
+      </div>
+      <div className="lcj-footer-base"><span>{t.footerNote}</span><a href="#top">{t.top}<ArrowUp size={13} aria-hidden="true" /></a></div>
+    </div></footer>
   </div>;
 }

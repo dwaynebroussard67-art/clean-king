@@ -1,8 +1,7 @@
-import { defaultBrand } from '../../../lib/brand.mjs';
 import ScannerClient from './scanner-client';
 
 export const metadata = {
-  title: `QR Scanner | ${defaultBrand.name}`,
+  title: 'QR Scanner',
 };
 
 export default function CrewScanPage() {

@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { defaultPalette } from '../../lib/brand-palette.mjs';
 import BubblesBackground, { CharacterBubble } from '../../lib/bubbles-bg';
 import './pitch.css';
 
@@ -148,7 +149,7 @@ export default function PitchClient({ chapters, meta, facts, durations, metaAiAs
   const exactAvatar = metaAiAssets.find((a) => a.role === 'avatar') || null;
 
   return (
-    <main className="pitch-root">
+    <main className="pitch-root" style={defaultPalette}>
       {/* The real animated Bubbles field from lib/bubbles-bg.js, enabled here. */}
       <BubblesBackground count={16} scrubs={4} className="page-bubbles pitch-bg" enabled />
 

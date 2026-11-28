@@ -1,12 +1,12 @@
-import { defaultBrand } from '../../lib/brand.mjs';
+import { legacyPitchName } from '../../lib/brand.mjs';
 import PitchClient from './pitch-client';
 import { CHAPTERS, PITCH_META, FACTS } from '../../lib/pitch/script.mjs';
 import { META_AI_ASSETS } from '../../lib/pitch/meta-ai-assets.mjs';
 import durations from './durations.json';
 
 export const metadata = {
-  title: `The $1,000,000 Question | ${defaultBrand.legacyPitchName}`,
-  description: `A ten-minute investor pitch for ${defaultBrand.legacyPitchName}, narrated by Bubbles.`,
+  title: `The $1,000,000 Question | ${legacyPitchName}`,
+  description: `A ten-minute investor pitch for ${legacyPitchName}, narrated by Bubbles.`,
 };
 
 export default function PitchPage() {
