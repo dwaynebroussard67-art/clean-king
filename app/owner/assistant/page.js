@@ -5,6 +5,7 @@ import { getAuthorizedAssistantContext } from '../../../lib/server/owner-assista
 import OwnerChat from './owner-chat';
 
 export const dynamic = 'force-dynamic';
+export const metadata = { title: 'Owner assistant', robots: { index: false, follow: false } };
 
 export default async function AssistantPage() {
   const context = await getAuthorizedAssistantContext();
@@ -14,13 +15,13 @@ export default async function AssistantPage() {
 
   return (
     <div className="public-page">
-      <PublicHeader />
+      <PublicHeader showLanguageSwitch={false} />
       <main className="owner-main assistant-owner">
-        <Link className="back-link" href="/owner">← Owner inbox / Bandeja del propietario</Link>
-        <div className="mini-label">OWNER ASSISTANT / ASISTENTE DEL PROPIETARIO</div>
-        <h1>Read-only help / Ayuda de solo lectura</h1>
-        <p className="public-intro">Answers use only approved counts. No actions are available. / Las respuestas solo usan totales aprobados. No se pueden realizar acciones.</p>
-        <p><Link className="btn light" href="/owner/assistant/settings">Settings / Configuración</Link></p>
+        <Link className="back-link" href="/owner">← Owner inbox</Link>
+        <div className="mini-label">OWNER ASSISTANT</div>
+        <h1>Read-only help</h1>
+        <p className="public-intro">Answers use only approved counts. No actions are available.</p>
+        <p><Link className="btn light" href="/owner/assistant/settings">Settings</Link></p>
         <OwnerChat
           enabled={enabled}
           personaName={settings.persona.name}

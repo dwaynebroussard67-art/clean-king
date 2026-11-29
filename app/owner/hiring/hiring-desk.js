@@ -101,7 +101,7 @@ function DeskSession({ origin, url, publishableKey, reset }) {
       <button className="btn light" type="button" disabled={busy} onClick={() => run(() => readPage())}>Show newest</button>
       {!rows.length && !error && <p role="status">No applications to show.</p>}
       {rows.map(row => <details className="hiring-entry" key={row.id}>
-        <summary><b>{row.details.firstName}</b> · {row.details.area}<small>Received {new Date(row.created_at).toLocaleString()} · {row.form_language === 'es' ? 'Español' : 'English'}</small></summary>
+        <summary><b>{row.details.firstName}</b> · {row.details.area}<small>Received {new Date(row.created_at).toLocaleString()} · {row.form_language === 'es' ? 'Spanish' : 'English'}</small></summary>
         <div className="application-review"><ApplicationSummary data={row.details} /></div>
       </details>)}
       {hasMore && <button className="btn light" type="button" disabled={busy} onClick={() => run(() => readPage(rows.at(-1)))}>Older applications</button>}

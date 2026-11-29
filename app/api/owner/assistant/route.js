@@ -11,11 +11,9 @@ export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 export const maxDuration = 30;
 
-const env = process.env;
-
 /**
  * Get the current tenant/organization for the authenticated user.
- * Uses the owner_memberships table to find the user's franchise.
+ * Uses the owner_memberships table to find the user's active franchise.
  */
 async function getTenantId(session, user) {
   if (!session || !user) return null;
@@ -23,6 +21,7 @@ async function getTenantId(session, user) {
     .from('owner_memberships')
     .select('organization_id')
     .eq('user_id', user.id)
+    .eq('active', true)
     .limit(1);
   if (memberships?.length > 0) {
     return memberships[0].organization_id;
@@ -33,48 +32,45 @@ async function getTenantId(session, user) {
 /**
  * Load assistant settings for the tenant.
  */
-async function loadSettings(session, user, tenantId) {
+async function loadSettings(session) {
   const store = createSettingsStore({
     client: session,
-    secretKey: env.ASSISTANT_SECRET_KEY,
+    secretKey: process.env.ASSISTANT_SECRET_KEY,
   });
   const loaded = await store.load();
   return loaded?.settings ?? loaded;
 }
 
-/** Service-role RPC caller for vault and budget operations. */
+/** Service-role RPC caller returning `{ data, error }` as expected by bubbles-handler & provider-key-vault. */
 function makeRpc() {
   const admin = adminClient();
   if (!admin) return null;
-  return async (name, args) => {
-    const { data, error } = await admin.rpc(name, args);
-    if (error) throw new Error(`rpc_failed:${name}:${error.message}`);
-    return data;
-  };
+  return async (name, args) => admin.rpc(name, args);
 }
 
-/** Provider key vault instance (write-only; plaintext never leaves the server). */
-const providerKeys = (() => {
-  const keyring = keyringFromEnv(env);
-  if (!keyring) return null;
+export async function POST(request) {
+  if (process.env.OWNER_ASSISTANT_ENABLED !== 'true') {
+    return Response.json(
+      { error: 'disabled', reason: 'assistant_disabled' },
+      { status: 503, headers: { 'Cache-Control': 'no-store' } }
+    );
+  }
+
   const rpc = makeRpc();
-  if (!rpc) return null;
-  return createProviderKeyVault({ keyring, rpc });
-})();
+  const keyring = keyringFromEnv(process.env);
+  const providerKeys = keyring && rpc ? createProviderKeyVault({ keyring, rpc }) : null;
 
-/**
- * Create the Bubbles handler with all dependencies.
- */
-const handle = createBubblesHandler({
-  env,
-  getSessionClient: sessionClient,
-  getTenantId,
-  loadSettings,
-  loadSnapshot,
-  buildSystemPrompt: (settings, language, snapshot) =>
-    buildSystemPrompt(settingsForPrompt(settings), { language, snapshot }),
-  providerKeys,
-  rpc: makeRpc(),
-});
+  const handle = createBubblesHandler({
+    env: process.env,
+    getSessionClient: sessionClient,
+    getTenantId,
+    loadSettings,
+    loadSnapshot,
+    buildSystemPrompt: (settings, language, snapshot) =>
+      buildSystemPrompt(settingsForPrompt(settings), { language, snapshot }),
+    providerKeys,
+    rpc,
+  });
 
-export const POST = (request) => handle(request);
+  return handle(request);
+}

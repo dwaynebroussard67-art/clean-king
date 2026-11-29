@@ -22,7 +22,7 @@ import OwnerChat from './owner-chat';
 export default async function Page({ searchParams }) {
   const { off } = await searchParams;
   return <main className="owner-main assistant-owner"><h1>Chat fixture</h1>
-    <OwnerChat enabled={!off} personaName="Example" ownerName="Owner" speakReplies
+    <OwnerChat enabled={!off} allowSpanish personaName="Example" ownerName="Owner" speakReplies
       rate={1.25} pitch={0.8} voiceName="Example voice" />
   </main>;
 }`;

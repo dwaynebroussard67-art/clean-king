@@ -4,13 +4,38 @@ import { referralsEnabled, sessionClient } from '../../../lib/server/supabase';
 import InviteForm from './invite-form';
 
 export const dynamic = 'force-dynamic';
+export const metadata = { title: 'Employee referrals', robots: { index: false, follow: false } };
 
-function MessageCard({ title, children }) {
+const copy = {
+  en: {
+    title: 'Employee referrals',
+    unavailable: 'Employee referrals are not available yet.',
+    signInPrompt: 'Sign in with your employee account to continue.',
+    signIn: 'Sign in',
+    denied: 'Access is limited to active, approved test employees.',
+  },
+  es: {
+    title: 'Referencias de empleados',
+    unavailable: 'Las referencias de empleados aún no están disponibles.',
+    signInPrompt: 'Inicia sesión con tu cuenta de empleado para continuar.',
+    signIn: 'Iniciar sesión',
+    denied: 'El acceso está limitado a empleados de prueba activos y aprobados.',
+  },
+};
+
+function MessageCard({ lang, title, children }) {
+  const nextLang = lang === 'es' ? 'en' : 'es';
+  const switchLabel = lang === 'es' ? 'English' : 'Español';
   return (
-    <div className="public-page">
-      <PublicHeader />
+    <div className="public-page" lang={lang}>
+      <PublicHeader lang={lang} showLanguageSwitch={false} />
       <main className="public-main">
         <div className="public-card">
+          <div className="public-language">
+            <Link href={nextLang === 'es' ? '/crew/referrals?lang=es' : '/crew/referrals'} lang={nextLang}>
+              {switchLabel}
+            </Link>
+          </div>
           <h1>{title}</h1>
           {children}
         </div>
@@ -19,10 +44,13 @@ function MessageCard({ title, children }) {
   );
 }
 
-export default async function Referrals() {
+export default async function Referrals({ searchParams }) {
+  const lang = (await searchParams)?.lang === 'es' ? 'es' : 'en';
+  const t = copy[lang];
+
   if (!referralsEnabled()) {
-    return <MessageCard title="Employee referrals / Referencias de empleados">
-      <p className="inline-notice">Employee referrals are not available yet. / Las referencias de empleados aún no están disponibles.</p>
+    return <MessageCard lang={lang} title={t.title}>
+      <p className="inline-notice">{t.unavailable}</p>
     </MessageCard>;
   }
 
@@ -33,9 +61,9 @@ export default async function Referrals() {
     client = null;
   }
   if (!client) {
-    return <MessageCard title="Employee referrals / Referencias de empleados">
-      <p>Sign in with your employee account to continue. / Inicia sesión con tu cuenta de empleado para continuar.</p>
-      <Link href="/owner/login">Sign in / Iniciar sesión</Link>
+    return <MessageCard lang={lang} title={t.title}>
+      <p>{t.signInPrompt}</p>
+      <Link href="/owner/login">{t.signIn}</Link>
     </MessageCard>;
   }
 
@@ -47,9 +75,9 @@ export default async function Referrals() {
     user = null;
   }
   if (!user) {
-    return <MessageCard title="Employee referrals / Referencias de empleados">
-      <p>Sign in with your employee account to continue. / Inicia sesión con tu cuenta de empleado para continuar.</p>
-      <Link href="/owner/login">Sign in / Iniciar sesión</Link>
+    return <MessageCard lang={lang} title={t.title}>
+      <p>{t.signInPrompt}</p>
+      <Link href="/owner/login">{t.signIn}</Link>
     </MessageCard>;
   }
 
@@ -65,8 +93,8 @@ export default async function Referrals() {
     member = null;
   }
   if (!member?.active) {
-    return <MessageCard title="Employee referrals / Referencias de empleados">
-      <p>Access is limited to active, approved test employees. / El acceso está limitado a empleados de prueba activos y aprobados.</p>
+    return <MessageCard lang={lang} title={t.title}>
+      <p>{t.denied}</p>
     </MessageCard>;
   }
 
@@ -89,11 +117,11 @@ export default async function Referrals() {
     invitationsError = true;
   }
   return (
-    <div className="public-page">
-      <PublicHeader />
+    <div className="public-page" lang={lang}>
+      <PublicHeader lang={lang} showLanguageSwitch={false} />
       <main className="public-main">
         <div className="public-card">
-          <InviteForm created={totals?.[0]?.created ?? 0} submitted={totals?.[0]?.submitted ?? 0} totalsError={!!totalsError} invitations={invitations} invitationsError={invitationsError} />
+          <InviteForm initialLang={lang} created={totals?.[0]?.created ?? 0} submitted={totals?.[0]?.submitted ?? 0} totalsError={!!totalsError} invitations={invitations} invitationsError={invitationsError} />
         </div>
       </main>
     </div>

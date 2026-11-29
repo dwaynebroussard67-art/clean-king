@@ -15,6 +15,10 @@ export default function ScannerClient() {
   async function startCamera() {
     setError('');
     setResult(null);
+    if (typeof window === 'undefined' || !('BarcodeDetector' in window)) {
+      setError('Automatic camera QR detection is not supported in this browser (for example on iOS Safari or Firefox). Please enter the code manually below.');
+      return;
+    }
     try {
       const stream = await navigator.mediaDevices.getUserMedia({
         video: { facingMode: 'environment' },
@@ -42,6 +46,7 @@ export default function ScannerClient() {
   useEffect(() => {
     if (!scanning) return;
     if (typeof window === 'undefined' || !('BarcodeDetector' in window)) {
+      stopCamera();
       return;
     }
 
@@ -85,10 +90,10 @@ export default function ScannerClient() {
     <div style={{ maxWidth: '520px', margin: '2rem auto', padding: '1.5rem', background: '#fff', borderRadius: '16px', border: '1px solid #e5e7eb' }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '1rem' }}>
         <QrCode size={24} />
-        <h1 style={{ margin: 0, fontSize: '1.35rem' }}>{brand.name} QR Scanner</h1>
+        <h1 style={{ margin: 0, fontSize: '1.35rem' }}>{brand.name} QR Preview</h1>
       </div>
       <p style={{ color: '#4b5563', fontSize: '0.95rem', marginBottom: '1.25rem' }}>
-        Scan a site check-in QR code, equipment tag, or referral invite.
+        Development preview only: decodes a QR value in this browser without recording a site check-in or verifying an assignment.
       </p>
 
       {error && (
@@ -102,7 +107,7 @@ export default function ScannerClient() {
         <div role="status" style={{ display: 'flex', gap: '8px', alignItems: 'center', padding: '0.75rem', background: '#ecfdf5', color: '#065f46', borderRadius: '8px', marginBottom: '1rem', fontSize: '0.95rem' }}>
           <CheckCircle2 size={18} />
           <div>
-            <strong>Scanned:</strong> <span>{result}</span>
+            <strong>Decoded locally (not saved):</strong> <span>{result}</span>
           </div>
         </div>
       )}
@@ -131,10 +136,11 @@ export default function ScannerClient() {
           type="text"
           value={manualCode}
           onChange={e => setManualCode(e.target.value)}
-          placeholder="Or enter QR / referral code manually..."
+          placeholder="Or enter QR code manually..."
+          maxLength={256}
           style={{ flex: 1, padding: '0.6rem 0.75rem', borderRadius: '8px', border: '1px solid #d1d5db' }}
         />
-        <button type="submit" className="btn light">Submit</button>
+        <button type="submit" className="btn light">Decode</button>
       </form>
     </div>
   );

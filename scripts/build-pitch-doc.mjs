@@ -125,5 +125,4 @@ See \`public/meta-ai/DROP_EXACT_FILES_HERE.md\`.
 `;
 
 writeFileSync('INVESTOR_PITCH.md', doc);
-writeFileSync('public/INVESTOR_PITCH.md', doc);
-console.log(`Wrote INVESTOR_PITCH.md + public/INVESTOR_PITCH.md (${doc.length} chars, ${mmss(total)} audio).`);
+console.log(`Wrote INVESTOR_PITCH.md (${doc.length} chars, ${mmss(total)} audio).`);

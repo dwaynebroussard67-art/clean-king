@@ -23,7 +23,7 @@ test('upsertOnboardingItems calls RPC with tenant, actor, items', async () => {
   assert.equal(calls[0].name, 'upsert_onboarding_items');
   assert.equal(calls[0].args.p_org, TENANT);
   assert.equal(calls[0].args.p_actor, ACTOR);
-  assert.equal(calls[0].args.p_source, 'owner_dashboard');
+  assert.equal(calls[0].args.p_source, 'admin_entry');
   assert.deepEqual(calls[0].args.p_items, items);
 });
 

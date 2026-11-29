@@ -8,8 +8,8 @@ export const metadata = { title: 'Hiring inbox', robots: { index: false, follow:
 
 export default async function HiringPage() {
   const config = hiringReviewConfig(process.env, (await headers()).get('host'));
-  return <div className="public-page"><PublicHeader /><main className="public-main hiring-desk">
-    <div className="public-card"><div className="mini-label">LCJ / Owner access</div><h1>Hiring inbox.</h1>
+  return <div className="public-page"><PublicHeader showLanguageSwitch={false} /><main className="public-main hiring-desk">
+    <div className="public-card"><div className="mini-label">OWNER ACCESS</div><h1>Hiring inbox.</h1>
       {config ? <HiringDesk origin={config.origin} url={config.url} publishableKey={config.key} /> :
         <p className="inline-notice">Private hiring access is not available here. No applications are displayed.</p>}
     </div></main></div>;
