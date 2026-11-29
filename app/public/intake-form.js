@@ -185,7 +185,7 @@ export default function IntakeForm({
     <>
       <div className="public-card">
         <div className="mini-label">
-          {kind === 'application' ? 'APPLICATION / SOLICITUD' : 'QUOTE / COTIZACIÓN'}
+          {kind === 'application' ? t.applicationKicker : t.quoteKicker}
         </div>
         <h1>{kind === 'application' ? t.application : t.quote}</h1>
         <p className="public-intro">
@@ -206,9 +206,7 @@ export default function IntakeForm({
                 'The application form is closed.'
               )
             ) : (
-              <>
-                {t.disabled} <a href="/workspace#services">{t.exploreExamples}</a>
-              </>
+              t.disabled
             )}
           </div>
         ) : state === 'success' ? (

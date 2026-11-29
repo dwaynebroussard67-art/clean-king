@@ -1,11 +1,18 @@
 import { NextResponse } from 'next/server';
-import { sessionClient, adminClient } from '../../../../../lib/server/supabase.js';
+import { sessionClient, adminClient, ownerLoginEnabled } from '../../../../../lib/server/supabase.js';
 import { executeBubblesAction, BUBBLES_ACTIONS } from '../../../../../lib/server/bubbles-actions.mjs';
+import { readBoundedJson, sameOriginRequest } from '../../../../../lib/server/onboarding-auth.js';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
+const NO_STORE = { 'Cache-Control': 'private, no-store' };
+
 async function resolveOwnerContext() {
+  if (!ownerLoginEnabled() || process.env.OWNER_ASSISTANT_ENABLED !== 'true') {
+    return { error: 'disabled', status: 503 };
+  }
+
   const session = await sessionClient();
   if (!session) return { error: 'not_configured', status: 503 };
   const { data: { user }, error: userError } = await session.auth.getUser();
@@ -24,14 +31,16 @@ async function resolveOwnerContext() {
   return { session, user, organizationId };
 }
 
+const READ_ONLY_ACTIONS = new Set(['get_briefing', 'list_applicants', 'list_quotes', 'list_onboarding', 'recall_memories']);
+
 export async function GET(request) {
   const ctx = await resolveOwnerContext();
-  if (ctx.error) return NextResponse.json({ ok: false, error: ctx.error }, { status: ctx.status });
+  if (ctx.error) return NextResponse.json({ ok: false, error: ctx.error }, { status: ctx.status, headers: NO_STORE });
 
   const { searchParams } = new URL(request.url);
   const action = searchParams.get('action') || 'get_briefing';
-  if (!BUBBLES_ACTIONS.includes(action)) {
-    return NextResponse.json({ ok: false, error: 'unknown_action' }, { status: 400 });
+  if (!READ_ONLY_ACTIONS.has(action)) {
+    return NextResponse.json({ ok: false, error: 'unknown_action' }, { status: 400, headers: NO_STORE });
   }
 
   const result = await executeBubblesAction({
@@ -41,23 +50,25 @@ export async function GET(request) {
     action,
   });
 
-  return NextResponse.json(result, { status: result.ok ? 200 : 400 });
+  return NextResponse.json(result, { status: result.ok ? 200 : 400, headers: NO_STORE });
 }
 
 export async function POST(request) {
-  const ctx = await resolveOwnerContext();
-  if (ctx.error) return NextResponse.json({ ok: false, error: ctx.error }, { status: ctx.status });
-
-  let body;
-  try {
-    body = await request.json();
-  } catch {
-    return NextResponse.json({ ok: false, error: 'invalid_json' }, { status: 400 });
+  if (!sameOriginRequest(request)) {
+    return NextResponse.json({ ok: false, error: 'rejected' }, { status: 403, headers: NO_STORE });
   }
 
-  const { action, payload } = body ?? {};
+  const ctx = await resolveOwnerContext();
+  if (ctx.error) return NextResponse.json({ ok: false, error: ctx.error }, { status: ctx.status, headers: NO_STORE });
+
+  const parsed = await readBoundedJson(request, 8192);
+  if (!parsed.ok) {
+    return NextResponse.json({ ok: false, error: parsed.error }, { status: parsed.status, headers: NO_STORE });
+  }
+
+  const { action, payload } = parsed.body ?? {};
   if (!BUBBLES_ACTIONS.includes(action)) {
-    return NextResponse.json({ ok: false, error: 'unknown_action' }, { status: 400 });
+    return NextResponse.json({ ok: false, error: 'unknown_action' }, { status: 400, headers: NO_STORE });
   }
 
   const result = await executeBubblesAction({
@@ -68,9 +79,8 @@ export async function POST(request) {
     payload: payload ?? {},
   });
 
-  // Best-effort audit log for executed actions
   const admin = adminClient();
-  if (admin && result.ok && action !== 'get_briefing' && !action.startsWith('list_')) {
+  if (admin && result.ok && !READ_ONLY_ACTIONS.has(action)) {
     await admin.from('assistant_action_audit').insert({
       tenant_id: ctx.organizationId,
       action_type: action,
@@ -82,5 +92,5 @@ export async function POST(request) {
     }).catch(() => {});
   }
 
-  return NextResponse.json(result, { status: result.ok ? 200 : 400 });
+  return NextResponse.json(result, { status: result.ok ? 200 : 400, headers: NO_STORE });
 }

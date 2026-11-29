@@ -20,7 +20,7 @@ async function authorizedClient(){
   if(!ownerLoginEnabled()) return null;
   const client=await sessionClient(); if(!client)return null;
   const {data:{user},error}=await client.auth.getUser(); if(error||!user)return null;
-  const {data:membership}=await client.from('owner_memberships').select('user_id').eq('user_id',user.id).maybeSingle();
+  const { data: membership }=await client.from('owner_memberships').select('user_id').eq('user_id',user.id).eq('active',true).maybeSingle();
   return membership ? client : null;
 }
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;

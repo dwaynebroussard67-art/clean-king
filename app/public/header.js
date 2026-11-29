@@ -7,7 +7,7 @@ import { brand, publicPath } from '../../lib/brand.mjs';
 import BrandLockup from './brand-lockup';
 import { siteCopy } from './site-copy.mjs';
 
-export default function PublicHeader({ lang = 'en', current, onLanguageChange }) {
+export default function PublicHeader({ lang = 'en', current, onLanguageChange, showLanguageSwitch = true }) {
   const t = siteCopy[lang];
   const home = publicPath('/', lang);
   const [expanded, setExpanded] = useState(false);
@@ -35,7 +35,7 @@ export default function PublicHeader({ lang = 'en', current, onLanguageChange })
     <div className="lcj-utility"><div className="lcj-wrap lcj-utility-inner">
       <span className="lcj-location"><MapPin size={13} aria-hidden="true" />{t.location}<i aria-hidden="true" /><span>{t.category}</span></span>
       <div className="lcj-utility-links">
-        {(current === 'home' || onLanguageChange) && (onLanguageChange
+        {showLanguageSwitch && (onLanguageChange
           ? <button type="button" onClick={() => onLanguageChange(nextLang)} lang={nextLang}><Globe2 size={13} aria-hidden="true" />{switchLabel}</button>
           : <Link href={publicPath('/', nextLang)} lang={nextLang}><Globe2 size={13} aria-hidden="true" />{switchLabel}</Link>)}
         <Link href="/owner" prefetch={false}><LockKeyhole size={12} aria-hidden="true" />{t.signIn}</Link>

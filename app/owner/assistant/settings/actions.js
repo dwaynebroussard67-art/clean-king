@@ -4,8 +4,20 @@ import { redirect } from 'next/navigation';
 import { parseSettings } from '../../../../lib/assistant-settings-schema.mjs';
 import { getAuthorizedAssistantContext } from '../../../../lib/server/owner-assistant-access.js';
 import { validateCustomBaseUrl } from '../../../../lib/ai/index.mjs';
+import { PROVIDER_IDS } from '../../../../lib/ai/provider-adapter.js';
+import { keyringFromEnv } from '../../../../lib/server/envelope-vault.mjs';
+import { createProviderKeyVault } from '../../../../lib/server/provider-key-vault.mjs';
+import { adminClient } from '../../../../lib/server/supabase.js';
 
 const SETTINGS_PATH = '/owner/assistant/settings';
+
+function makeVault() {
+  const keyring = keyringFromEnv();
+  const admin = adminClient();
+  if (!keyring || !admin) return null;
+  const rpc = async (name, args) => admin.rpc(name, args);
+  return createProviderKeyVault({ keyring, rpc });
+}
 
 export async function saveAssistantSettings(form) {
   const context = await getAuthorizedAssistantContext();
@@ -35,22 +47,59 @@ export async function saveAssistantSecret(form) {
   if (!context) redirect('/owner/login');
   const name = String(form.get('name') ?? '');
   const value = String(form.get('value') ?? '');
-  let state;
-  try {
-    const saved = await context.store.setSecret(name, value);
-    state = saved ? 'secret-saved' : 'secret-invalid';
-  } catch (error) {
-    state = error?.message === 'encryption_not_ready' ? 'encryption-not-ready' : 'secret-invalid';
+  if (!['anthropic', 'custom'].includes(name) || value.length < 8 || value.length > 400) {
+    redirect(`${SETTINGS_PATH}?state=secret-invalid`);
   }
-  redirect(`${SETTINGS_PATH}?state=${state}`);
+
+  let savedLegacy = false;
+  let savedVault = false;
+  let encryptionMissing = true;
+
+  try {
+    savedLegacy = await context.store.setSecret(name, value);
+    encryptionMissing = false;
+  } catch (error) {
+    if (error?.message !== 'encryption_not_ready') {
+      redirect(`${SETTINGS_PATH}?state=secret-invalid`);
+    }
+  }
+
+  const vault = makeVault();
+  if (vault && context.organizationId) {
+    encryptionMissing = false;
+    const { settings } = await context.store.load().catch(() => ({ settings: null }));
+    const providerId = name === 'anthropic' ? PROVIDER_IDS.ANTHROPIC : PROVIDER_IDS.OPENAI_COMPATIBLE;
+    const model = name === 'anthropic'
+      ? (settings?.provider?.anthropicModel || 'claude-sonnet-5-5')
+      : (settings?.provider?.customModel || 'gpt-4o');
+    const baseURL = name === 'custom' ? (settings?.provider?.customBaseUrl || null) : null;
+
+    const vaultRes = await vault.saveProviderKey(context.organizationId, context.user.id, {
+      id: providerId,
+      apiKey: value,
+      model,
+      baseURL,
+    });
+    savedVault = !!vaultRes?.ok;
+  }
+
+  if (encryptionMissing) redirect(`${SETTINGS_PATH}?state=encryption-not-ready`);
+  redirect(`${SETTINGS_PATH}?state=${savedLegacy || savedVault ? 'secret-saved' : 'secret-invalid'}`);
 }
 
 export async function removeAssistantSecret(form) {
   const context = await getAuthorizedAssistantContext();
   if (!context) redirect('/owner/login');
   const name = String(form.get('name') ?? '');
-  const removed = await context.store.clearSecret(name);
-  redirect(`${SETTINGS_PATH}?state=${removed ? 'secret-removed' : 'secret-unset'}`);
+  const removedLegacy = await context.store.clearSecret(name).catch(() => false);
+  const vault = makeVault();
+  let removedVault = false;
+  if (vault && context.organizationId && ['anthropic', 'custom'].includes(name)) {
+    const providerId = name === 'anthropic' ? PROVIDER_IDS.ANTHROPIC : PROVIDER_IDS.OPENAI_COMPATIBLE;
+    const res = await vault.deleteProviderKey(context.organizationId, context.user.id, providerId);
+    removedVault = !!res?.ok;
+  }
+  redirect(`${SETTINGS_PATH}?state=${removedLegacy || removedVault ? 'secret-removed' : 'secret-unset'}`);
 }
 
 function formSettings(form) {

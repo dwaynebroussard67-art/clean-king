@@ -1,6 +1,8 @@
 export const intakeCopy = {
   en: {
     language: 'Español',
+    applicationKicker: 'CREW APPLICATION',
+    quoteKicker: 'COMMERCIAL QUOTE',
     application: 'Join the crew.',
     applicationSub: 'Tell us a little about yourself. Your application goes to the owner for review.',
     quote: 'Let’s talk about your space.',
@@ -88,6 +90,8 @@ export const intakeCopy = {
   },
   es: {
     language: 'English',
+    applicationKicker: 'SOLICITUD DE EMPLEO',
+    quoteKicker: 'SOLICITUD DE COTIZACIÓN',
     application: 'Únete al equipo.',
     applicationSub: 'Cuéntanos un poco sobre ti. Tu solicitud irá al dueño para revisión.',
     quote: 'Hablemos de tu espacio.',

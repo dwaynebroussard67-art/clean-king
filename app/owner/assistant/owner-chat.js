@@ -84,7 +84,7 @@ function speak(text, lang, rate, pitch, voiceName) {
   } catch { /* A speech failure must not turn a successful reply into a chat error. */ }
 }
 
-export default function OwnerChat({ enabled, personaName, ownerName, speakReplies, rate, pitch, voiceName, interactiveActions = false }) {
+export default function OwnerChat({ enabled, personaName, ownerName, speakReplies, rate, pitch, voiceName, interactiveActions = false, allowSpanish = false }) {
   const [lang, setLang] = useState('en');
   const [input, setInput] = useState('');
   const [pairs, setPairs] = useState([]);

@@ -31,5 +31,7 @@ try{
  const apply=await fetch(`${base}/apply`);assert.match(await apply.text(),/The application form is closed/);
  const hiring=await fetch(`${base}/api/hiring/apply`,{method:'POST',headers:{origin:env.APP_ORIGIN,'content-type':'application/json'},body:'{}'});assert.equal(hiring.status,503);
  const desk=await fetch(`${base}/owner/hiring`);assert.match(await desk.text(),/No applications are displayed/);assert.match(desk.headers.get('cache-control')||'',/no-store/);
- console.log('Production defaults: both intake APIs, reviewer access, development login and referrals stay closed.');
+ const pitch=await fetch(`${base}/pitch`);assert.equal(pitch.status,404);
+ const workspace=await fetch(`${base}/workspace`);assert.equal(workspace.status,404);
+ console.log('Production defaults: both intake APIs, reviewer access, development login, referrals, pitch and workspace demo stay closed.');
 } finally { child.kill('SIGTERM'); }

@@ -24,6 +24,7 @@ export default function BubblesWidget() {
     try {
       window.speechSynthesis.cancel();
       const utter = new SpeechSynthesisUtterance(text);
+      utter.lang = 'en-US';
       utter.rate = 1.04;
       utter.pitch = 1.08;
       window.speechSynthesis.speak(utter);

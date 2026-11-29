@@ -17,4 +17,14 @@ export async function proxy(request) {
   response.headers.set('Cache-Control', 'private, no-store');
   return response;
 }
-export const config = { matcher: ['/owner/:path*', '/crew/:path*', '/api/owner/:path*'] };
+export const config = {
+  matcher: [
+    '/owner/:path*',
+    '/crew/:path*',
+    '/onboarding/:path*',
+    '/api/owner/:path*',
+    '/api/onboarding/:path*',
+    '/api/intake',
+    '/api/hiring/:path*',
+  ],
+};

@@ -6,67 +6,70 @@
  * No authentication required; the token is the authorization.
  */
 
-import { createClient } from '@supabase/supabase-js';
+import { keyringFromEnv } from '../../../../lib/server/envelope-vault.mjs';
 import { describeEmployeeLink, submitEmployeeLink } from '../../../../lib/server/onboarding-employee-link.mjs';
+import { rateLimitCheck } from '../../../../lib/server/rate-limit.mjs';
+import {
+  jsonNoStore,
+  makeAdminRpc,
+  readBoundedJson,
+  sameOriginRequest,
+} from '../../../../lib/server/onboarding-auth.js';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
-function adminRpc() {
-  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
-  const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
-  if (!url || !key) return null;
-  const admin = createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false } });
-  return async (name, args) => {
-    const { data, error } = await admin.rpc(name, args);
-    if (error) throw new Error(`rpc_failed:${name}`);
-    return data;
-  };
-}
-
-const rpc = adminRpc();
-
-function getToken(request) {
-  if (request.method === 'GET') {
-    const { searchParams } = new URL(request.url);
-    return searchParams.get('token');
-  }
-  return null;
+function clientKey(request) {
+  const forwarded = request.headers.get('x-forwarded-for')?.split(',', 1)[0]?.trim();
+  return forwarded || 'anonymous';
 }
 
 export async function GET(request) {
-  if (!rpc) return Response.json({ error: 'not_configured' }, { status: 503 });
+  if (!rateLimitCheck(clientKey(request), 'employee_link_describe', { max: 30 }).ok) {
+    return jsonNoStore({ error: 'rate_limited' }, 429);
+  }
 
-  const token = getToken(request);
+  const rpc = makeAdminRpc();
+  if (!rpc) return jsonNoStore({ error: 'not_configured' }, 503);
+
+  const token = new URL(request.url).searchParams.get('token');
   if (!token || typeof token !== 'string') {
-    return Response.json({ error: 'missing_token' }, { status: 400 });
+    return jsonNoStore({ error: 'missing_token' }, 400);
   }
 
   try {
     const result = await describeEmployeeLink({ rpc, token });
-    if (!result.ok) return Response.json({ error: result.error }, { status: 400 });
-    return Response.json({ ok: true, fields: result.fields }, { headers: { 'Cache-Control': 'no-store' } });
-  } catch (err) {
-    return Response.json({ error: err.message || 'describe_failed' }, { status: 500 });
+    if (!result.ok) return jsonNoStore({ error: result.error }, 400);
+    return jsonNoStore({ ok: true, fields: result.fields });
+  } catch {
+    return jsonNoStore({ error: 'describe_failed' }, 500);
   }
 }
 
 export async function POST(request) {
-  if (!rpc) return Response.json({ error: 'not_configured' }, { status: 503 });
+  if (!sameOriginRequest(request)) return jsonNoStore({ error: 'rejected' }, 403);
 
-  let body;
-  try { body = await request.json(); } catch { return Response.json({ error: 'invalid_json' }, { status: 400 }); }
+  if (!rateLimitCheck(clientKey(request), 'employee_link_submit', { max: 10 }).ok) {
+    return jsonNoStore({ error: 'rate_limited' }, 429);
+  }
 
-  const { token, values } = body;
-  if (!token || typeof token !== 'string' || !values || typeof values !== 'object') {
-    return Response.json({ error: 'missing_token_or_values' }, { status: 400 });
+  const rpc = makeAdminRpc();
+  const keyring = keyringFromEnv();
+  if (!rpc || !keyring) return jsonNoStore({ error: 'not_configured' }, 503);
+
+  const parsed = await readBoundedJson(request, 8192);
+  if (!parsed.ok) return jsonNoStore({ error: parsed.error }, parsed.status);
+
+  const { token, values } = parsed.body ?? {};
+  if (!token || typeof token !== 'string' || !values || typeof values !== 'object' || Array.isArray(values)) {
+    return jsonNoStore({ error: 'missing_token_or_values' }, 400);
   }
 
   try {
-    const result = await submitEmployeeLink({ rpc, token, values });
-    if (!result.ok) return Response.json({ error: result.error }, { status: 400 });
-    return Response.json({ ok: true, stored: result.stored }, { headers: { 'Cache-Control': 'no-store' } });
-  } catch (err) {
-    return Response.json({ error: err.message || 'submit_failed' }, { status: 500 });
+    const result = await submitEmployeeLink({ rpc, keyring, token, values });
+    if (!result.ok) return jsonNoStore({ error: result.error, fields: result.fields }, 400);
+    return jsonNoStore({ ok: true, stored: result.stored });
+  } catch {
+    return jsonNoStore({ error: 'submit_failed' }, 500);
   }
 }

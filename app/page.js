@@ -13,6 +13,7 @@ export default async function Home({ searchParams }) {
   const lang = (await searchParams)?.lang === 'es' ? 'es' : 'en';
   const t = siteCopy[lang];
   const quote = publicPath('/quote', lang);
+  const showWorkspace = process.env.NODE_ENV !== 'production' || process.env.WORKSPACE_DEMO_ENABLED === 'true';
   return <div className="lcj-site" lang={lang} id="top">
     <a className="lcj-skip" href="#main">{t.skip}</a>
     <PublicHeader lang={lang} current="home" />
@@ -62,7 +63,7 @@ export default async function Home({ searchParams }) {
     <footer className="lcj-footer"><div className="lcj-wrap">
       <div className="lcj-footer-top"><Link href={publicPath('/', lang)} aria-label={brand.name}><BrandLockup /></Link>
         <nav aria-label={lang === 'es' ? 'Enlaces del pie de página' : 'Footer links'}>
-          <Link href={quote}>{t.quote}</Link><Link href="/workspace">{t.workspace}</Link><Link href="/owner" prefetch={false}>{t.signIn}</Link>
+          <Link href={quote}>{t.quote}</Link>{showWorkspace && <Link href="/workspace">{t.workspace}</Link>}<Link href="/owner" prefetch={false}>{t.signIn}</Link>
         </nav>
       </div>
       <div className="lcj-footer-base"><span>{t.footerNote}</span><a href="#top">{t.top}<ArrowUp size={13} aria-hidden="true" /></a></div>
