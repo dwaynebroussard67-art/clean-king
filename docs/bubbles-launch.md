@@ -1,0 +1,33 @@
+# Connecting Bubbles on the live site
+
+**Visitor:** open **Ask Bubbles** on the home, Careers or quote page, or visit `/bubbles`. No account is needed. **Andy:** use **Bubbles dashboard** in the site footer or go directly to `/owner/assistant`. `/owner/assistant/settings` opens its connection tab after verification. The hiring inbox is a different destination.
+
+## Three things called “keys”
+
+| Item | Where it belongs | What it does |
+| --- | --- | --- |
+| AI provider API key | **Bubbles dashboard → Connection & settings**, after owner verification | Lets the server call the selected OpenAI or Anthropic model. Not an employee code. |
+| Hiring database secret and Turnstile secret | Vercel **Production** secret settings; see [Opening Careers](hiring-launch.md) | Verify and save applications in Andy's private hiring database. Never put them in Bubbles or a public variable. |
+| Optional employee invitation | Approved employee signs in to `/crew/referrals` on the public site, selects **Create invitation**, copies the one-use link or manual code | Credits that employee if a valid application is accepted. Not a login; **never required**. |
+
+## Before Andy enters an AI key
+
+1. Keep the existing **operations** project binding (`NEXT_PUBLIC_SUPABASE_URL`, publishable key, server-only service key) and exact HTTPS `APP_ORIGIN`. Choosing Andy for Careers does **not** move Bubbles, change operations credentials or grant anyone access there. On this installation the operations project is `svwkjdtnuzdranevwnat`; Andy Careers is `gbzmfkvimzpilrlmhpef`.
+2. On **operations**, confirm the existing organizations, owner memberships, emergency control and managed Auth schema, compare migration history, and apply only the missing [`bubbles_dashboard` migration](../supabase/migrations/20261128070000_bubbles_dashboard.sql). Keep `lcj_bubbles` out of PostgREST's exposed schemas. No migration creates a user, assigns a role, enables chat or imports any old credential. Manual operations also need their separate, reviewed migrations and switches; they are not necessary for chat.
+3. Verify the **existing approved owner** using a private channel. The deployment origin must identify one active business whose `owner_id` matches the confirmed Auth user and active owner-role membership. A manager, employee, public contact email or hiring-only reviewer does not qualify. Do not undo a suspension or grant an operations membership solely to make a chat test pass. Use trusted Auth provisioning, disabled public signup and login abuse protection. Verify TOTP or WebAuthn and plan factor recovery. If the account has no password, the site also accepts an already verified, signed operations session from the same browser. The server rechecks user, site, factor and live AAL2 session on every private request.
+4. In Vercel **Production**, verify `OWNER_ASSISTANT_ENABLED=true`, a valid `VAULT_KEK_CURRENT` and its server-only 32-byte `VAULT_KEK_V<n>` (back up securely). An env variable *name* being present is not a key test. Keep production service/cron/encryption secrets out of Preview/Development and repos; provision separate test secrets. Never log request/response bodies, bearer tokens, codes or provider keys in hosting, analytics or replay. Ensure the ingress sanitizes client-IP headers and configure bot/rate limits for `/api/bubbles*` and private endpoints. Redeploy after env changes.
+
+## Connect and check both audiences
+
+1. At the canonical production `/owner/assistant`, sign in and verify the second factor. Open **Connection & settings**. Choose a supported provider/model, enter a restricted provider key, and enable **private owner chat** first. Leave **AI for site visitors** off until its public guidance and spending allowance have been reviewed.
+2. Save. The server checks the official provider's **model metadata** and writes one authenticated-encrypted connection scoped to the canonical business and provider. The UI shows the model and **last four characters**, never the stored key. A failed check/write must not replace the previous connection. Successful saving does **not** prove a text completion or billing access.
+3. In **Private chat**, send a harmless question and follow-up. Only an answer bearing provider/model attribution is an AI reply. Optional aggregate operations counts and private instructions stay on this path. Do not paste private records into prompts. When enabled, manual operations controls are separate from chat; their record lists and actions are not sent to the model. Andy's Careers inbox is never queried by Bubbles.
+4. Set the **public** guidance (safe for anyone), enable the public switch and save. Try **Ask Bubbles** in a signed-out window. Check an initial answer and follow-up, the **AI reply** label, and the limit/error behavior. The public route never loads owner identity, counts, private instructions, tools, applicant data or the visitor's form fields. It uses only approved public guidance and the messages typed into its own composer. If AI is not enabled, **Offline guide · not AI** answers locally. If a provider call fails, there is no fabricated AI answer.
+
+Limits are separate UTC-month **request counts**, not dollar guarantees. Each attempted completion reserves a turn before provider work; failure still consumes it. Each audience also has a four-turn/client and sixteen-turn/site limit per minute, plus bounded history, output and timeouts. Set the provider's billing caps/alerts independently. The app persists configuration, counters and encrypted keys, **not chat transcripts**. Provider retention terms still apply. Public chat history clears when the dialog closes; owner chat clears on reload/sign-out or dashboard timeout.
+
+## Rotate, stop or recover
+
+- To rotate the provider key, enter the replacement, save, confirm a real reply, then revoke the old key **at the provider**. To change models, re-enter a key for verification. A stale settings version is rejected; reload rather than overwriting another session.
+- **Remove provider connection** stops both AI paths on their next request, without resetting used quotas. It does not cancel an already admitted call, revoke an upstream credential or erase the provider's records. For an emergency, also revoke the key at the provider. Avoid dropping old `VAULT_KEK_V<n>` values during rotation: keep prior versions until each dependent secret has been securely re-encrypted. Never change an existing version in place.
+- This dashboard deliberately does **not** read or copy the old singleton assistant secret or auto-select a legacy provider row. Re-enter a restricted key here. Review/revoke unused legacy keys separately with the owner; no old keys or unrelated records are deleted by the migration.

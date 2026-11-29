@@ -1,4 +1,8 @@
 import Link from 'next/link';
+import { headers } from 'next/headers';
+import { hiringIntakeConfig,hiringReviewConfig,privateHiringSelected } from '../../../lib/hiring-config.mjs';
+import { hiringReferralsOpen } from '../../../lib/server/hiring-client';
+import HiringInvites from './hiring-invites';
 import PublicHeader from '../../public/header';
 import { referralsEnabled, sessionClient } from '../../../lib/server/supabase';
 import InviteForm from './invite-form';
@@ -48,6 +52,11 @@ export default async function Referrals({ searchParams }) {
   const lang = (await searchParams)?.lang === 'es' ? 'es' : 'en';
   const t = copy[lang];
 
+  if (privateHiringSelected(process.env)) {
+    const host = (await headers()).get('host'), cfg = hiringIntakeConfig(process.env,host);
+    const desk = await hiringReferralsOpen(cfg) && hiringReviewConfig(process.env,host);
+    return <MessageCard lang={lang} title={t.title}>{desk ? <HiringInvites url={desk.url} publishableKey={desk.key} origin={desk.origin} es={lang==='es'} /> : <p>{t.unavailable}</p>}</MessageCard>;
+  }
   if (!referralsEnabled()) {
     return <MessageCard lang={lang} title={t.title}>
       <p className="inline-notice">{t.unavailable}</p>
@@ -63,7 +72,7 @@ export default async function Referrals({ searchParams }) {
   if (!client) {
     return <MessageCard lang={lang} title={t.title}>
       <p>{t.signInPrompt}</p>
-      <Link href="/owner/login">{t.signIn}</Link>
+      <Link href="/crew/login">{t.signIn}</Link>
     </MessageCard>;
   }
 
@@ -77,7 +86,7 @@ export default async function Referrals({ searchParams }) {
   if (!user) {
     return <MessageCard lang={lang} title={t.title}>
       <p>{t.signInPrompt}</p>
-      <Link href="/owner/login">{t.signIn}</Link>
+      <Link href="/crew/login">{t.signIn}</Link>
     </MessageCard>;
   }
 

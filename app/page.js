@@ -1,3 +1,4 @@
+import { previewEnabled } from '../lib/preview-gate.mjs';
 import Link from 'next/link';
 import { ArrowRight, ArrowUp, ArrowUpRight, Building2, Clock3, ContactRound, Plus, UsersRound } from 'lucide-react';
 import { brand, publicPath } from '../lib/brand.mjs';
@@ -13,7 +14,6 @@ export default async function Home({ searchParams }) {
   const lang = (await searchParams)?.lang === 'es' ? 'es' : 'en';
   const t = siteCopy[lang];
   const quote = publicPath('/quote', lang);
-  const showWorkspace = process.env.NODE_ENV !== 'production' || process.env.WORKSPACE_DEMO_ENABLED === 'true';
   return <div className="lcj-site" lang={lang} id="top">
     <a className="lcj-skip" href="#main">{t.skip}</a>
     <PublicHeader lang={lang} current="home" />
@@ -63,7 +63,7 @@ export default async function Home({ searchParams }) {
     <footer className="lcj-footer"><div className="lcj-wrap">
       <div className="lcj-footer-top"><Link href={publicPath('/', lang)} aria-label={brand.name}><BrandLockup /></Link>
         <nav aria-label={lang === 'es' ? 'Enlaces del pie de página' : 'Footer links'}>
-          <Link href={quote}>{t.quote}</Link>{showWorkspace && <Link href="/workspace">{t.workspace}</Link>}<Link href="/owner" prefetch={false}>{t.signIn}</Link>
+          <Link href={quote}>{t.quote}</Link>{previewEnabled(process.env,'DEMO_WORKSPACE_ENABLED') && <Link href="/workspace">{t.workspace}</Link>}<Link href={publicPath('/privacy',lang)}>{lang==='es'?'Privacidad y condiciones':'Privacy and terms'}</Link><Link href={publicPath('/bubbles',lang)}>{lang==='es'?'Ayuda de Bubbles':'Bubbles site help'}</Link><Link href="/owner/assistant" prefetch={false}>{lang==='es'?'Panel de Bubbles':'Bubbles dashboard'}</Link><Link href="/owner" prefetch={false}>{t.signIn}</Link>
         </nav>
       </div>
       <div className="lcj-footer-base"><span>{t.footerNote}</span><a href="#top">{t.top}<ArrowUp size={13} aria-hidden="true" /></a></div>

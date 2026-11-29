@@ -9,9 +9,14 @@ function clientFor({ owner = false, active = false, failOwner = false, failEmplo
   return {
     from(table) {
       return {
-        select() { return this; },
+        select() {
+          return this;
+        },
+        limit() {
+          return this;
+        },
         eq(_field, value) {
-          assert.equal(value, USER);
+          if (_field === 'user_id') assert.equal(value, USER);
           return this;
         },
         async maybeSingle() {
@@ -27,20 +32,24 @@ function clientFor({ owner = false, active = false, failOwner = false, failEmplo
 
 test('post-login destination is determined by membership role', () => {
   assert.equal(postLoginDestination({ isOwner: true, activeEmployee: true }), '/owner');
-  assert.equal(postLoginDestination({ isOwner: false, activeEmployee: true }), '/crew/referrals');
+  assert.equal(postLoginDestination({ isOwner: false, activeEmployee: true }), '/crew/scan');
   assert.equal(postLoginDestination({ isOwner: false, activeEmployee: false }), '/not-approved');
 });
 
 test('server membership checks send owners, active employees and all others to fixed routes', async () => {
   assert.equal(await signedInDestination(clientFor({ owner: true, active: true }), USER), '/owner');
-  assert.equal(await signedInDestination(clientFor({ active: true }), USER), '/crew/referrals');
+  assert.equal(await signedInDestination(clientFor({ owner: true, active: true }), USER, true), '/crew/scan');
+  assert.equal(await signedInDestination(clientFor({ active: true }), USER), '/crew/scan');
   assert.equal(await signedInDestination(clientFor(), USER), '/not-approved');
-  assert.equal(await signedInDestination(clientFor({ failOwner: true, active: true }), USER), '/not-approved');
+  assert.equal(
+    await signedInDestination(clientFor({ failOwner: true, active: true }), USER),
+    '/not-approved',
+  );
   assert.equal(await signedInDestination(null, USER), '/not-approved');
 });
 
 test('callback ignores user-supplied redirect targets', async () => {
   const source = await readFile(new URL('../app/owner/auth/callback/route.js', import.meta.url), 'utf8');
   assert.doesNotMatch(source, /searchParams\.get\(['"]next['"]\)/);
-  assert.match(source, /signedInDestination\(client, data\.user\.id\)/);
+  assert.match(source, /signedInDestination\(client, data\.user\.id,/);
 });

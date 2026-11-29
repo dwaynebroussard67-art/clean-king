@@ -1,49 +1,85 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFile } from 'node:fs/promises';
-import { PGlite } from '@electric-sql/pglite';
-
-test('application notifications are atomic, private, leased and safely retried', async () => {
- const db = new PGlite();
- try {
-  await db.exec(`create role anon; create role authenticated; create role service_role bypassrls; create schema auth; create table auth.users(id uuid primary key); create function auth.uid() returns uuid language sql stable as $$ select nullif(current_setting('request.jwt.claim.sub', true),'')::uuid $$; grant usage on schema auth to authenticated, anon; grant execute on function auth.uid() to authenticated, anon;`);
-  const first=(await readFile(new URL('../supabase/migrations/20261117000000_intake_foundation.sql',import.meta.url),'utf8')).replace('create extension if not exists pgcrypto;','');
-  await db.exec(first);await db.exec(await readFile(new URL('../supabase/migrations/20261117010000_application_notifications.sql',import.meta.url),'utf8'));await db.exec(await readFile(new URL('../supabase/migrations/20261117060000_notification_health.sql',import.meta.url),'utf8'));
-  const owner='11111111-1111-4111-8111-111111111111', stranger='22222222-2222-4222-8222-222222222222';
-  await db.exec(`insert into auth.users values ('${owner}'),('${stranger}'); insert into public.owner_memberships values ('${owner}',now());`);
-  await db.exec(`set role service_role; insert into public.applicants(request_id, request_hash, first_name, phone, area, shifts, transportation, languages, sms_consent, sms_consent_version, form_language) values ('33333333-3333-4333-8333-333333333333',repeat('a',64),'Example','3375550199','Example',array['nights'],true,array['en'],false,'application-v1','en'); reset role;`);
-  assert.equal((await db.query('select count(*)::int as n from public.application_notifications')).rows[0].n,1);
-  await db.exec(`set role anon;`);await assert.rejects(db.query('select public.claim_application_notification()'));await assert.rejects(db.query('select * from public.application_notification_health()'));await db.exec(`reset role; set role authenticated; select set_config('request.jwt.claim.sub','${stranger}',false);`);
-  assert.equal((await db.query('select id from public.application_notifications')).rows.length,0);
-  await assert.rejects(db.query('select public.claim_application_notification()'));await assert.rejects(db.query('select * from public.application_notification_health()'));
-  await db.exec(`select set_config('request.jwt.claim.sub','${owner}',false);`);
-  assert.equal((await db.query('select id,status from public.application_notifications')).rows.length,1);
-  await assert.rejects(db.query('select lease_token from public.application_notifications'));
-  await assert.rejects(db.query("update public.application_notifications set status='sent'"));
-  await db.exec('reset role; set role service_role;');
-  let job=(await db.query('select * from public.claim_application_notification()')).rows[0];assert.equal(job.first_name,'Example');
-  assert.equal((await db.query('select * from public.claim_application_notification()')).rows.length,0);
-  assert.equal((await db.query(`select public.finish_application_notification('${job.notification_id}','${job.claim_token}',false) as ok`)).rows[0].ok,true);
-  assert.equal((await db.query('select * from public.claim_application_notification()')).rows.length,0, 'backoff prevents immediate retry');
-  await db.exec(`reset role; update public.application_notifications set available_at=now()-interval '1 second'; set role service_role;`);
-  const second=(await db.query('select * from public.claim_application_notification()')).rows[0];assert.notEqual(second.claim_token,job.claim_token);
-  assert.equal((await db.query(`select public.finish_application_notification('${job.notification_id}','${job.claim_token}',true) as ok`)).rows[0].ok,false, 'old lease cannot finish');
-  assert.equal((await db.query(`select public.finish_application_notification('${second.notification_id}','${second.claim_token}',true) as ok`)).rows[0].ok,true);
-  await db.exec('reset role');assert.equal((await db.query('select status from public.application_notifications')).rows[0].status,'sent');
-  // A failed applicant insert rolls its outbox write back too.
-  await db.exec('begin');
-  await db.exec(`insert into public.applicants(request_id,request_hash,first_name,phone,area,shifts,transportation,languages,sms_consent,sms_consent_version,form_language) values ('55555555-5555-4555-8555-555555555555',repeat('b',64),'Test','3375550199','Test',array['days'],true,array['en'],false,'application-v1','en')`);
-  await db.exec('rollback');
-  assert.equal((await db.query('select count(*)::int as n from public.application_notifications')).rows[0].n,1);
-  // A crashed worker loses its lease, and the eighth failed attempt becomes visible for intervention.
-  await db.exec("update public.application_notifications set status='processing', attempts=7, locked_at=now()-interval '3 minutes', lease_token='66666666-6666-4666-8666-666666666666', sent_at=null; set role service_role");
-  assert.equal((await db.query(`select public.finish_application_notification('${job.notification_id}','66666666-6666-4666-8666-666666666666',true) as ok`)).rows[0].ok,false);
-  const finalJob=(await db.query('select * from public.claim_application_notification()')).rows[0];
-  assert.ok(finalJob);assert.equal((await db.query(`select public.finish_application_notification('${finalJob.notification_id}','${finalJob.claim_token}',false) as ok`)).rows[0].ok,true);
-  await db.exec('reset role');assert.equal((await db.query('select status from public.application_notifications')).rows[0].status,'failed');
-  await db.exec('set role service_role');
-  assert.deepEqual((await db.query('select * from public.application_notification_health()')).rows,[{failed_count:1,overdue_count:0}]);
-  await db.exec("reset role; update public.application_notifications set status='pending',available_at=now()-interval '16 minutes'; set role service_role");
-  assert.deepEqual((await db.query('select * from public.application_notification_health()')).rows,[{failed_count:0,overdue_count:1}]);
- } finally {await db.close()}
+import { setup, as, ORG_A, ORG_B, OWNER_A, APP_A } from '../scripts/fixtures/business-db.mjs';
+test('org-bound application and quote outboxes are atomic, private, leased and safely retried', async () => {
+  const db = await setup();
+  try {
+    const q = async (sql, args = []) => (await db.query(sql, args)).rows;
+    const claim = (org) => q('select * from public.claim_application_notification($1)', [org]);
+    const finish = async (org, job, ok) =>
+      (
+        await q('select public.finish_application_notification($1,$2,$3,$4) ok', [
+          org,
+          job.notification_id,
+          job.claim_token,
+          ok,
+        ])
+      )[0].ok;
+    const health = async (org) =>
+      (await q('select * from public.application_notification_health($1)', [org]))[0];
+    const jobs = await q('select * from public.application_notifications where organization_id=$1', [ORG_A]);
+    assert.equal(jobs.length, 2);
+    assert.equal(jobs.filter((j) => j.lead_id && !j.applicant_id && j.status === 'pending').length, 1);
+    await assert.rejects(
+      q('update public.application_notifications set lead_id=null where lead_id is not null'),
+      { code: '23514' },
+    );
+    await assert.rejects(
+      q('update public.application_notifications set applicant_id=$1 where lead_id is not null', [APP_A]),
+    );
+    await db.exec('begin');
+    await q(
+      "insert into public.leads(organization_id,request_id,request_hash,building_type,size,frequency,contact_name,phone,email) values($1,gen_random_uuid(),repeat('a',64),'office','unsure','weekly','Rollback','2255550100','test@example.test')",
+      [ORG_A],
+    );
+    assert.equal((await q('select id from public.application_notifications')).length, 5);
+    await db.exec('rollback');
+    for (const role of ['anon', 'authenticated']) {
+      await as(db, role, OWNER_A);
+      await assert.rejects(claim(ORG_A), { code: '42501' });
+      await assert.rejects(health(ORG_A), { code: '42501' });
+    }
+    assert.equal((await q('select id,status from public.application_notifications')).length, 2);
+    await assert.rejects(q('select lease_token from public.application_notifications'), { code: '42501' });
+    await as(db, 'service_role');
+    const leased = [...(await claim(ORG_A)), ...(await claim(ORG_A))];
+    assert.deepEqual(leased.map((j) => j.kind).sort(), ['application', 'quote']);
+    assert.equal(leased.find((j) => j.kind === 'quote').email, 'a@example.com');
+    assert.equal(leased.find((j) => j.kind === 'application').first_name, 'Alpha');
+    assert.deepEqual(await claim(ORG_A), []);
+    for (const j of leased) {
+      assert.equal(j.organization_id, ORG_A);
+      assert.equal(await finish(ORG_B, j, true), false);
+      assert.equal(await finish(ORG_A, j, j.kind === 'quote'), true);
+    }
+    const app = leased.find((j) => j.kind === 'application');
+    assert.deepEqual(await claim(ORG_A), [], 'backoff; never takes B');
+    await db.exec('reset role');
+    await q(
+      "update public.application_notifications set available_at=now()-interval '1 second',attempts=7 where id=$1",
+      [app.notification_id],
+    );
+    await as(db, 'service_role');
+    const [retry] = await claim(ORG_A);
+    assert.notEqual(app.claim_token, retry.claim_token);
+    assert.equal(await finish(ORG_A, app, true), false);
+    assert.equal(await finish(ORG_A, retry, false), true);
+    assert.deepEqual(await health(ORG_A), { failed_count: 1, overdue_count: 0 });
+    assert.equal((await health(ORG_B)).failed_count, 0);
+    const [crashed] = await claim(ORG_B);
+    await db.exec('reset role');
+    await q(
+      "update public.application_notifications set locked_at=now()-interval '3 minutes',attempts=8 where id=$1",
+      [crashed.notification_id],
+    );
+    await as(db, 'service_role');
+    assert.equal(await finish(ORG_B, crashed, true), false);
+    await claim(ORG_A);
+    assert.equal((await health(ORG_B)).overdue_count, 1);
+    const [other] = await claim(ORG_B);
+    assert.equal(await finish(ORG_B, other, true), true);
+    assert.equal((await health(ORG_B)).failed_count, 1);
+  } finally {
+    await db.close();
+  }
 });

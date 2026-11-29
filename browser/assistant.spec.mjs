@@ -89,7 +89,7 @@ test('owner chat bounds history by pairs, characters and bytes; supports keyboar
   const input = page.getByLabel('Your question', { exact: true });
   for (let i = 1; i <= 5; i++) {
     await input.fill(`Example ${i}`); await input.press('Enter');
-    await expect(page.getByText('Answered by Custom · example-model')).toHaveCount(i);
+    await expect(page.getByText('Answered by OpenAI · example-model')).toHaveCount(i);
   }
   expect(Object.keys(payload).sort()).toEqual(['history', 'language', 'message']);
   expect(payload.history.map(h => h.role)).toEqual(['user', 'assistant', 'user', 'assistant', 'user', 'assistant']);
@@ -99,7 +99,7 @@ test('owner chat bounds history by pairs, characters and bytes; supports keyboar
   await expect(page.locator('html')).toHaveAttribute('lang', 'es');
   await page.getByLabel('Tu pregunta', { exact: true }).fill('界'.repeat(2500));
   await page.getByRole('button', { name: 'Enviar pregunta' }).click();
-  await expect(page.getByText('Respondió Personalizado · example-model')).toHaveCount(6);
+  await expect(page.getByText('Respondió OpenAI · example-model')).toHaveCount(6);
   expect(payload.language).toBe('es');
   expect(payload.history).toEqual([]);
   expect(Buffer.byteLength(JSON.stringify(payload))).toBeLessThanOrEqual(8192);

@@ -10,6 +10,7 @@
     "test:e2e": "playwright test",
     "test:production": "node scripts/production-smoke.mjs",
     "audit:secrets": "node scripts/secret-scan.mjs",
+    "test:careers-preview": "playwright test -c playwright.careers-preview.config.mjs",
     "test:hiring-ui": "playwright test -c playwright.hiring.config.mjs"
   },
   "dependencies": {
@@ -17,6 +18,7 @@
     "@supabase/supabase-js": "^2.119.2",
     "lucide-react": "^0.468.0",
     "next": "16.4.6",
+    "qrcode": "1.5.4",
     "react": "^19.0.0",
     "react-dom": "^19.0.0",
     "zod": "^4.6.7"

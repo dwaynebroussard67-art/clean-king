@@ -2,7 +2,7 @@
 
 ## Status
 
-The public LCJ site includes a fictional example workspace. Shared demo intake, owner email links, referrals, notifications and the owner assistant are not for real data and stay closed in production. There is a **separately gated, application-only** hiring path: do not open it or submit real applicant data until the identity, WebAuthn, privacy, abuse controls and live synthetic drill in [the hiring launch checklist](docs/hiring-launch.md) have been verified. Installing code/migrations grants no reviewer access and does not open hiring.
+Operations collection and email sign-in are opt-in production capabilities, not live-service assurances. Do not collect real data before completing [the production launch gates](PRODUCTION_LAUNCH.md). The [private hiring desk](docs/hiring-launch.md) has independent WebAuthn and database gates. Nothing in a preview should use production credentials.
 
 ## Reporting a vulnerability
 
@@ -21,10 +21,10 @@ Out of scope: attacks against the public internet at large, social engineering, 
 ## Safe handling rules for anyone working in this repository
 
 - Never commit secrets, `.env` files, service-role keys, or real applicant/employee/customer data.
-- Never enable the development intake, referrals, notifications, email-link login or assistant against real people. Use only the documented, narrowly scoped production path for approved hiring.
+- Keep synthetic walkthroughs isolated. Verify owner authorization, notices, retention, ingress throttling and log redaction before enabling an operational path.
 - Treat the owner emergency stop as a one-way safety control: it must remain effective for every owner-facing path.
-- The full red-team findings and required launch gates are recorded in `RED_TEAM_REVIEW.md`, `LAUNCH_READINESS.md`, and `PRODUCTION_READINESS_PROGRESS.md`.
+- Use [the current launch checklist](PRODUCTION_LAUNCH.md) rather than historical demo readiness claims.
 
 ## Incident response
 
-There is no staffed on-call rotation. If a suspected incident occurs in any environment: engage the repository owner immediately, engage the emergency stop (`owner_access_control.enabled = false`) for owner-facing access, preserve logs and audit evidence, and do not attempt silent remediation. A post-incident review should be documented in `PRODUCTION_READINESS_PROGRESS.md`.
+There is no staffed on-call rotation. If a suspected incident occurs in any environment: engage the repository owner immediately, engage the emergency stop (`owner_access_control.enabled = false`) for owner-facing access, preserve logs and audit evidence, and do not attempt silent remediation. A post-incident review should be documented privately, without personal data.

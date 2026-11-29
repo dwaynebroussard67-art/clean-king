@@ -86,7 +86,7 @@ function DeskSession({ origin, url, publishableKey, reset }) {
 
   return <div className="hiring-controls" aria-busy={busy}>
     {step === 'login' && <><p className="public-intro">Sign in with your approved business account and security key or passkey. This inbox is separate from the example workspace.</p>
-      <form className="public-form" onSubmit={signIn}>
+      <form className="public-form" method="dialog" onSubmit={signIn}>
         <label>Business email<input name="email" type="email" autoComplete="username" maxLength={254} required /></label>
         <label>Password<input name="password" type="password" autoComplete="current-password" maxLength={256} required /></label>
         <button className="btn dark" disabled={busy}>Continue to device verification</button>
@@ -102,7 +102,7 @@ function DeskSession({ origin, url, publishableKey, reset }) {
       {!rows.length && !error && <p role="status">No applications to show.</p>}
       {rows.map(row => <details className="hiring-entry" key={row.id}>
         <summary><b>{row.details.firstName}</b> · {row.details.area}<small>Received {new Date(row.created_at).toLocaleString()} · {row.form_language === 'es' ? 'Spanish' : 'English'}</small></summary>
-        <div className="application-review"><ApplicationSummary data={row.details} /></div>
+        <div className="application-review"><ApplicationSummary data={row.details} />{row.details.referringEmployee && <p>Verified referral · Employee ID: {row.details.referringEmployee}</p>}</div>
       </details>)}
       {hasMore && <button className="btn light" type="button" disabled={busy} onClick={() => run(() => readPage(rows.at(-1)))}>Older applications</button>}
     </section>}

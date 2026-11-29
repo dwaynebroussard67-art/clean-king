@@ -1,14 +1,15 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createHiringHandler } from '../lib/server/hiring-handler.mjs';
-import { hiringReviewConfig, hiringIntakeConfig } from '../lib/hiring-config.mjs';
-import { developmentIntakeConfig, developmentLoginEnabled } from '../lib/auth-config.mjs';
+import { hiringReviewConfig, hiringIntakeConfig, privateHiringSelected } from '../lib/hiring-config.mjs';
+import { arenaPreviewEnabled } from '../lib/preview-gate.mjs';
+import { intakeConfigFrom, emailLoginEnabled } from '../lib/auth-config.mjs';
 
 const host = 'lcj.example.test', origin = `https://${host}`;
 const env = { NODE_ENV: 'production', VERCEL_ENV: 'production', APP_ORIGIN: origin,
   HIRING_APPLICATIONS_ENABLED: 'true', HIRING_REVIEW_ENABLED: 'true', HIRING_CONTACT_EMAIL: 'hiring@example.test',
-  NEXT_PUBLIC_SUPABASE_URL: 'https://db.example.test', NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: 'sb_publishable_fixture',
-  SUPABASE_SERVICE_ROLE_KEY: 'fixture-service', TURNSTILE_SECRET_KEY: 'fixture-secret', NEXT_PUBLIC_TURNSTILE_SITE_KEY: 'fixture-site' };
+  HIRING_SUPABASE_URL: 'https://db.example.test', HIRING_SUPABASE_PUBLISHABLE_KEY: 'sb_publishable_fixture',
+  HIRING_SUPABASE_SERVICE_ROLE_KEY: 'fixture-service', TURNSTILE_SECRET_KEY: 'fixture-secret', NEXT_PUBLIC_TURNSTILE_SITE_KEY: 'fixture-site' };
 const input = { kind: 'application', formLanguage: 'es', requestId: '11111111-1111-4111-8111-111111111111', token: 'synthetic',
   data: { firstName: 'Sample', phone: '2255550100', area: 'Example', shifts: ['days'], transportation: 'yes', languages: ['es'], smsConsent: false } };
 function request(data = input, overrides = {}) {
@@ -27,11 +28,38 @@ test('production hiring is opt-in, canonical, and independent of all demo switch
   for (const key of Object.keys(env).filter(k => k !== 'VERCEL_ENV')) assert.equal(hiringIntakeConfig({...env,[key]:''},host),null,key);
   assert.equal(hiringIntakeConfig(env,'preview.example.test'),null);
   const legacyKey = role => ['header',Buffer.from(JSON.stringify({role})).toString('base64url'),'signature'].join('.');
-  assert.ok(hiringReviewConfig({...env,NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY:legacyKey('anon')},host));
-  for (const key of ['sb_secret_fixture',legacyKey('service_role')]) assert.equal(hiringReviewConfig({...env,NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY:key},host),null);
-  assert.ok(hiringReviewConfig({...env, HIRING_APPLICATIONS_ENABLED:'false', SUPABASE_SERVICE_ROLE_KEY: ''},host));
-  assert.equal(developmentLoginEnabled({...env,OWNER_EMAIL_LINK_ENABLED:'true'}),false);
-  assert.equal(developmentIntakeConfig({...env,INTAKE_ENABLED:'true'}),null);
+  assert.ok(hiringReviewConfig({...env,HIRING_SUPABASE_PUBLISHABLE_KEY:legacyKey('anon')},host));
+  for (const key of ['sb_secret_fixture',legacyKey('service_role')]) assert.equal(hiringReviewConfig({...env,HIRING_SUPABASE_PUBLISHABLE_KEY:key},host),null);
+  assert.ok(hiringReviewConfig({...env, HIRING_APPLICATIONS_ENABLED:'false', HIRING_SUPABASE_SERVICE_ROLE_KEY: ''},host));
+  assert.equal(emailLoginEnabled(env),false);
+  assert.equal(intakeConfigFrom(env),null);
+});
+
+test('the review-only Arena form requires local development and no intake credentials', () => {
+  const local = { NODE_ENV:'development', LCJ_ARENA_PREVIEW:'1' };
+  assert.equal(arenaPreviewEnabled(local), true);
+  for (const change of [{NODE_ENV:'production'}, {VERCEL_ENV:'preview'}, {VERCEL_ENV:'production'}, {LCJ_ARENA_PREVIEW:''},
+    {HIRING_SUPABASE_URL:'configured'}, {HIRING_SUPABASE_SERVICE_ROLE_KEY:'configured'}, {SUPABASE_SERVICE_ROLE_KEY:'configured'},
+    {NEXT_PUBLIC_SUPABASE_URL:'configured'}, {TURNSTILE_SECRET_KEY:'configured'}])
+    assert.equal(arenaPreviewEnabled({...local,...change}), false);
+});
+
+test('private review, readiness and writes use only the explicit hiring project; no operations-key fallback', () => {
+  const ops = { NEXT_PUBLIC_SUPABASE_URL: 'https://operations.example.test',
+    NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: 'sb_publishable_operations', SUPABASE_SERVICE_ROLE_KEY: 'operations-service' };
+  const both = { ...env, ...ops };
+  const review = hiringReviewConfig(both, host), intake = hiringIntakeConfig(both, host);
+  assert.deepEqual(review, { origin, hostname: host, url: env.HIRING_SUPABASE_URL, key: env.HIRING_SUPABASE_PUBLISHABLE_KEY });
+  assert.equal(intake.url, review.url);
+  assert.equal(intake.serviceKey, env.HIRING_SUPABASE_SERVICE_ROLE_KEY);
+  assert.equal(hiringReviewConfig({ ...both, HIRING_SUPABASE_URL: '' }, host), null);
+  assert.equal(hiringReviewConfig({ ...both, HIRING_SUPABASE_PUBLISHABLE_KEY: '' }, host), null);
+  assert.ok(hiringReviewConfig({ ...both, HIRING_SUPABASE_SERVICE_ROLE_KEY: '' }, host)); // enrollment before opening
+  assert.equal(hiringIntakeConfig({ ...both, HIRING_SUPABASE_SERVICE_ROLE_KEY: '' }, host), null);
+  assert.equal(hiringIntakeConfig({ ...both, HIRING_SUPABASE_SERVICE_ROLE_KEY: ops.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY }, host), null);
+  assert.equal(privateHiringSelected(ops), false);
+  for (const k of ['HIRING_SUPABASE_URL', 'HIRING_SUPABASE_PUBLISHABLE_KEY', 'HIRING_SUPABASE_SERVICE_ROLE_KEY'])
+    assert.equal(privateHiringSelected({ ...ops, [k]: env[k], HIRING_REVIEW_ENABLED: 'false', HIRING_APPLICATIONS_ENABLED: 'false' }), true);
 });
 
 test('only a same-origin, validated, verified crew application reaches the hiring RPC', async () => {

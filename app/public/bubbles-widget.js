@@ -1,278 +1,266 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import { brand } from '../../lib/brand.mjs';
-import { Mic, MicOff, Send, Volume2, VolumeX, X } from 'lucide-react';
+import { MessageCircle, X } from 'lucide-react';
+import { answer } from '../../lib/public-assistant/engine.mjs';
+import { publicPath } from '../../lib/brand.mjs';
+import './bubbles.css';
 
-export default function BubblesWidget() {
-  const [open, setOpen] = useState(false);
-  const [input, setInput] = useState('');
-  const [listening, setListening] = useState(false);
-  const [muted, setMuted] = useState(false);
-  const [busy, setBusy] = useState(false);
-  const [messages, setMessages] = useState([
-    {
-      role: 'bubbles',
-      text: "Hey boss! I'm Bubbles. Tap the mic or type anything—I can check your applicants, quotes, onboarding, or walk you through this page.",
-    },
-  ]);
+const labels = {
+  en: {
+    open: 'Ask Bubbles',
+    title: 'Bubbles · Site help',
+    close: 'Close chat',
+    checking: 'Checking AI availability…',
+    intro: 'Have a question about cleaning services, a quote, or joining the crew?',
+    live: 'AI site guide',
+    offline: 'Offline guide · not AI',
+    note: 'Send shares your question and up to four recent messages with our AI provider. Do not enter contact details, invitation codes or other private information.',
+    local: 'Answers come from a short guide in this tab. Your questions are not sent anywhere.',
+    goLocal: 'Use offline guide instead',
+    question: 'Your question for Bubbles',
+    send: 'Send',
+    wait: 'Waiting for Bubbles…',
+    you: 'You',
+    limited: 'The AI chat limit has been reached.',
+    failed: 'No AI reply was received. Try again, or use the offline guide.',
+    privacy: 'Leave private details and keys out of chat.',
+    apply: 'Careers',
+    quote: 'Plan a quote',
+    invites: 'Employee invitations',
+    owner: 'Owner dashboard',
+    log: 'Conversation',
+    ai: 'AI reply',
+    referral:
+      'You can apply without a code. If an approved employee refers you, they create a one-use invitation under Employee invitations and share it with you privately.',
+  },
+  es: {
+    open: 'Pregúntale a Bubbles',
+    title: 'Bubbles · Ayuda del sitio',
+    close: 'Cerrar chat',
+    checking: 'Comprobando la disponibilidad de IA…',
+    intro: '¿Tienes preguntas sobre limpieza, cotizaciones o cómo unirte al equipo?',
+    live: 'Guía con IA',
+    offline: 'Guía sin conexión · sin IA',
+    note: 'Al enviar, tu pregunta y hasta cuatro mensajes recientes se comparten con el proveedor de IA. No incluyas datos de contacto, códigos de invitación ni información privada.',
+    local: 'Las respuestas vienen de una guía en esta pestaña. Tus preguntas no se envían.',
+    goLocal: 'Usar la guía sin conexión',
+    question: 'Tu pregunta para Bubbles',
+    send: 'Enviar',
+    wait: 'Esperando a Bubbles…',
+    you: 'Tú',
+    limited: 'Se alcanzó el límite del chat con IA.',
+    failed: 'No se recibió respuesta de la IA. Inténtalo de nuevo o usa la guía sin conexión.',
+    privacy: 'No incluyas claves ni datos privados en el chat.',
+    apply: 'Empleo',
+    quote: 'Planear una cotización',
+    invites: 'Invitaciones de empleados',
+    owner: 'Panel del propietario',
+    log: 'Conversación',
+    ai: 'Respuesta de IA',
+    referral:
+      'Puedes solicitar empleo sin un código. Si un empleado autorizado te recomienda, crea una invitación de un solo uso en Invitaciones de empleados y la comparte contigo en privado.',
+  },
+};
 
-  const recognitionRef = useRef(null);
-
-  function speakText(text) {
-    if (muted || typeof window === 'undefined' || !('speechSynthesis' in window)) return;
-    try {
-      window.speechSynthesis.cancel();
-      const utter = new SpeechSynthesisUtterance(text);
-      utter.lang = 'en-US';
-      utter.rate = 1.04;
-      utter.pitch = 1.08;
-      window.speechSynthesis.speak(utter);
-    } catch {
-      // Ignore speech synthesis errors on unsupported browsers
-    }
-  }
-
-  function stopSpeaking() {
-    if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
-      window.speechSynthesis.cancel();
-    }
-  }
-
-  function toggleMic() {
-    if (typeof window === 'undefined') return;
-    const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
-    if (!SpeechRecognition) {
-      setMessages(m => [...m, { role: 'bubbles', text: 'Voice input is not supported in this browser—type below and I will still speak back!' }]);
-      return;
-    }
-
-    if (listening && recognitionRef.current) {
-      recognitionRef.current.stop();
-      setListening(false);
-      return;
-    }
-
-    const rec = new SpeechRecognition();
-    rec.lang = 'en-US';
-    rec.interimResults = false;
-    rec.maxAlternatives = 1;
-    rec.onresult = (event) => {
-      const transcript = event.results?.[0]?.[0]?.transcript || '';
-      if (transcript.trim()) {
-        setInput(transcript);
-        handleSend(transcript);
-      }
+export function Guide({ lang }) {
+  const t = labels[lang];
+  const [mode, setMode] = useState('checking'),
+    [turns, setTurns] = useState([]),
+    [draft, setDraft] = useState(''),
+    [busy, setBusy] = useState(false),
+    [problem, setProblem] = useState('');
+  const active = useRef(null),
+    input = useRef(null);
+  useEffect(() => {
+    let mounted = true;
+    fetch('/api/bubbles/status', {
+      credentials: 'omit',
+      cache: 'no-store',
+      signal: AbortSignal.timeout(5000),
+    })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((v) => {
+        if (mounted) setMode(v?.live === true ? 'ai' : 'offline');
+      })
+      .catch(() => {
+        if (mounted) setMode('offline');
+      });
+    return () => {
+      mounted = false;
+      active.current?.abort();
+      active.current = null;
     };
-    rec.onerror = () => setListening(false);
-    rec.onend = () => setListening(false);
-    recognitionRef.current = rec;
-    setListening(true);
-    rec.start();
-  }
-
-  async function handleSend(overrideText) {
-    const text = (overrideText ?? input).trim();
-    if (!text || busy) return;
-    setInput('');
-    setMessages(m => [...m, { role: 'user', text }]);
-    setBusy(true);
-
-    try {
-      // Check if it's a quick action command
-      const lower = text.toLowerCase();
-      let action = null;
-      if (lower.includes('applicant') || lower.includes('hiring')) action = 'list_applicants';
-      else if (lower.includes('quote') || lower.includes('lead')) action = 'list_quotes';
-      else if (lower.includes('onboard')) action = 'list_onboarding';
-      else if (lower.includes('memor') || lower.includes('remember')) action = 'recall_memories';
-      else if (lower.includes('brief') || lower.includes('morning') || lower.includes('today')) action = 'get_briefing';
-
-      if (action) {
-        const res = await fetch(`/api/owner/assistant/actions?action=${encodeURIComponent(action)}`);
-        if (res.ok) {
-          const data = await res.json();
-          if (data?.message) {
-            setMessages(m => [...m, { role: 'bubbles', text: data.message }]);
-            speakText(data.message);
-            setBusy(false);
-            return;
-          }
+  }, []);
+  async function send(e) {
+    e.preventDefault();
+    const message = draft.trim();
+    if (!message || active.current || mode === 'checking') return;
+    let turn;
+    if (mode === 'offline') {
+      const result = answer(message, { lang });
+      turn = {
+        question: message,
+        reply:
+          result.kind !== 'refusal' &&
+          /\b(referral|reference key|invitation|recomendaci[oó]n|invitaci[oó]n)\b/i.test(message)
+            ? t.referral
+            : result.text,
+        label: t.offline,
+      };
+    } else {
+      const ctrl = new AbortController();
+      active.current = ctrl;
+      setBusy(true);
+      setProblem('');
+      const timer = setTimeout(() => ctrl.abort(), 25000);
+      try {
+        const history = turns
+          .filter((x) => x.ai)
+          .slice(-2)
+          .flatMap((x) => [
+            { role: 'user', text: x.question.slice(0, 500) },
+            { role: 'assistant', text: x.reply.slice(0, 500) },
+          ]);
+        const r = await fetch('/api/bubbles', {
+          method: 'POST',
+          mode: 'same-origin',
+          credentials: 'omit',
+          redirect: 'error',
+          cache: 'no-store',
+          signal: ctrl.signal,
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ language: lang, message, history }),
+        });
+        const data = await r.json();
+        if (active.current !== ctrl) return;
+        if (!r.ok || data?.meta?.tier !== 'ai' || typeof data?.answer !== 'string' || !data.answer.trim()) {
+          setProblem(r.status === 429 ? t.limited : data?.error === 'private_input' ? t.privacy : t.failed);
+          return;
+        }
+        turn = { question: message, reply: data.answer, label: `${t.ai} · ${data.meta.model}`, ai: true };
+      } catch {
+        if (active.current === ctrl) setProblem(t.failed);
+        return;
+      } finally {
+        clearTimeout(timer);
+        if (active.current === ctrl) {
+          active.current = null;
+          setBusy(false);
         }
       }
-
-      // Fallback to /api/owner/assistant
-      const res = await fetch('/api/owner/assistant', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ message: text, language: 'en', history: [] }),
-      });
-      const data = await res.json().catch(() => null);
-      const reply = data?.answer || data?.message || "I'm here, boss! Open the Assistant tab for full controls, or ask me about applicants, quotes, or onboarding.";
-      setMessages(m => [...m, { role: 'bubbles', text: reply }]);
-      speakText(reply);
-    } catch {
-      const err = 'Had a hiccup reaching the server, boss. Try again in a second.';
-      setMessages(m => [...m, { role: 'bubbles', text: err }]);
-      speakText(err);
-    } finally {
-      setBusy(false);
     }
+    setTurns((old) => [...old.slice(-9), turn]);
+    setDraft('');
+    input.current?.focus();
   }
-
-  useEffect(() => {
-    return () => stopSpeaking();
-  }, []);
-
   return (
-    <div style={{ position: 'fixed', bottom: '20px', right: '20px', zIndex: 9999, fontFamily: 'system-ui, sans-serif' }}>
-      {open && (
-        <div
-          role="dialog"
-          aria-label="Bubbles Assistant"
-          style={{
-            width: '340px',
-            maxWidth: 'calc(100vw - 32px)',
-            background: '#ffffff',
-            border: '1px solid #e5e7eb',
-            borderRadius: '16px',
-            boxShadow: '0 20px 45px rgba(0,0,0,0.18)',
-            marginBottom: '12px',
-            overflow: 'hidden',
-            display: 'flex',
-            flexDirection: 'column',
+    <>
+      <p>{t.intro}</p>
+      <strong className="bub-mode">
+        {mode === 'checking' ? t.checking : mode === 'ai' ? t.live : t.offline}
+      </strong>
+      <p className="bub-notice">{mode === 'ai' ? t.note : mode === 'offline' ? t.local : ''}</p>
+      <nav className="bub-links" aria-label={lang === 'es' ? 'Ayuda rápida' : 'Quick help'}>
+        {[
+          ['/apply', t.apply],
+          ['/quote', t.quote],
+          ['/crew/referrals', t.invites],
+        ].map(([href, text]) => (
+          <a key={href} href={publicPath(href, lang)}>
+            {text}
+          </a>
+        ))}
+      </nav>
+      <div className="bub-log" role="log" aria-label={t.log} aria-live="polite">
+        {turns.map((x, i) => (
+          <section key={i}>
+            <b>{t.you}</b>
+            <p>{x.question}</p>
+            <b>{x.label}</b>
+            <p>{x.reply}</p>
+          </section>
+        ))}
+      </div>
+      {problem && (
+        <p role="alert" className="form-error">
+          {problem}
+        </p>
+      )}
+      <form method="dialog" className="public-form" onSubmit={send}>
+        <label>
+          {t.question}
+          <input
+            ref={input}
+            value={draft}
+            autoComplete="off"
+            maxLength={mode === 'ai' ? 500 : 200}
+            disabled={mode === 'checking'}
+            readOnly={busy}
+            onChange={(e) => setDraft(e.target.value)}
+          />
+        </label>
+        <button className="btn dark" disabled={!draft.trim() || busy || mode === 'checking'}>
+          {busy ? t.wait : t.send}
+        </button>
+      </form>
+      {mode === 'ai' && (
+        <button
+          className="bub-text"
+          type="button"
+          disabled={busy}
+          onClick={() => {
+            setMode('offline');
+            setProblem('');
+            setDraft('');
+            setTurns([]);
           }}
         >
-          <div style={{ background: '#111827', color: '#fff', padding: '12px 14px', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-              <span style={{
-                width: '14px', height: '14px', borderRadius: '50%', display: 'inline-block',
-                background: 'radial-gradient(circle at 30% 30%, #ffffff, #67e8f9 45%, #a855f7 90%)',
-                boxShadow: '0 0 8px rgba(103,232,249,0.7)',
-              }} />
-              <strong style={{ fontSize: '14px' }}>Bubbles · {brand.name}</strong>
-            </div>
-            <div style={{ display: 'flex', gap: '6px' }}>
-              <button
-                type="button"
-                aria-label={muted ? 'Unmute Bubbles' : 'Mute Bubbles'}
-                onClick={() => { setMuted(m => { if (!m) stopSpeaking(); return !m; }); }}
-                style={{ background: 'transparent', border: 'none', color: '#d1d5db', cursor: 'pointer', padding: '4px' }}
-              >
-                {muted ? <VolumeX size={16} /> : <Volume2 size={16} />}
-              </button>
-              <button
-                type="button"
-                aria-label="Close Bubbles"
-                onClick={() => setOpen(false)}
-                style={{ background: 'transparent', border: 'none', color: '#d1d5db', cursor: 'pointer', padding: '4px' }}
-              >
-                <X size={16} />
-              </button>
-            </div>
-          </div>
-
-          <div style={{ maxHeight: '260px', overflowY: 'auto', padding: '12px', display: 'grid', gap: '8px', background: '#f9fafb' }}>
-            {messages.map((m, i) => (
-              <div
-                key={i}
-                style={{
-                  alignSelf: m.role === 'user' ? 'end' : 'start',
-                  background: m.role === 'user' ? '#111827' : '#ffffff',
-                  color: m.role === 'user' ? '#ffffff' : '#111827',
-                  border: m.role === 'user' ? 'none' : '1px solid #e5e7eb',
-                  padding: '8px 12px',
-                  borderRadius: '12px',
-                  fontSize: '13px',
-                  lineHeight: 1.4,
-                  maxWidth: '88%',
-                  justifySelf: m.role === 'user' ? 'end' : 'start',
-                }}
-              >
-                {m.text}
-              </div>
-            ))}
-          </div>
-
-          <form
-            onSubmit={e => { e.preventDefault(); handleSend(); }}
-            style={{ display: 'flex', gap: '6px', padding: '10px', borderTop: '1px solid #e5e7eb', background: '#fff' }}
-          >
-            <button
-              type="button"
-              onClick={toggleMic}
-              aria-label={listening ? 'Stop listening' : 'Speak to Bubbles'}
-              style={{
-                background: listening ? '#dc2626' : '#f3f4f6',
-                color: listening ? '#fff' : '#111827',
-                border: 'none',
-                borderRadius: '10px',
-                padding: '8px 10px',
-                cursor: 'pointer',
-                display: 'flex',
-                alignItems: 'center',
-              }}
-            >
-              {listening ? <MicOff size={16} /> : <Mic size={16} />}
-            </button>
-            <input
-              type="text"
-              value={input}
-              onChange={e => setInput(e.target.value)}
-              placeholder={listening ? 'Listening...' : 'Ask Bubbles...'}
-              disabled={busy}
-              style={{
-                flex: 1,
-                border: '1px solid #d1d5db',
-                borderRadius: '10px',
-                padding: '8px 10px',
-                fontSize: '13px',
-              }}
-            />
-            <button
-              type="submit"
-              disabled={busy || !input.trim()}
-              aria-label="Send"
-              style={{
-                background: '#111827',
-                color: '#fff',
-                border: 'none',
-                borderRadius: '10px',
-                padding: '8px 10px',
-                cursor: 'pointer',
-                display: 'flex',
-                alignItems: 'center',
-              }}
-            >
-              <Send size={16} />
-            </button>
-          </form>
-        </div>
+          {t.goLocal}
+        </button>
       )}
-
+      <a className="bub-owner" href="/owner/assistant">
+        {t.owner}
+      </a>
+    </>
+  );
+}
+export default function BubblesWidget({ lang = 'en' }) {
+  const dialog = useRef(null),
+    trigger = useRef(null),
+    [open, setOpen] = useState(false),
+    t = labels[lang];
+  return (
+    <div className="bub-guide" lang={lang}>
       <button
+        ref={trigger}
         type="button"
-        onClick={() => setOpen(o => !o)}
-        aria-label="Open Bubbles Assistant"
-        style={{
-          width: '58px',
-          height: '58px',
-          borderRadius: '50%',
-          border: '2px solid rgba(255,255,255,0.85)',
-          background: 'radial-gradient(circle at 30% 28%, rgba(255,255,255,0.95) 0%, rgba(103,232,249,0.75) 35%, rgba(168,85,247,0.8) 75%, rgba(59,130,246,0.9) 100%)',
-          boxShadow: '0 8px 25px rgba(103, 232, 249, 0.45), inset 0 -4px 10px rgba(0,0,0,0.15)',
-          cursor: 'pointer',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          color: '#111827',
-          fontWeight: 700,
-          fontSize: '12px',
-          letterSpacing: '0.02em',
+        className="bub-launch"
+        aria-haspopup="dialog"
+        onClick={() => {
+          dialog.current.showModal();
+          setOpen(true);
         }}
       >
-        {open ? <X size={22} color="#111827" /> : 'Bubbles'}
+        <MessageCircle size={19} aria-hidden="true" />
+        {t.open}
       </button>
+      <dialog
+        ref={dialog}
+        aria-label={t.title}
+        onClose={() => {
+          setOpen(false);
+          trigger.current?.focus();
+        }}
+      >
+        <div className="bub-heading">
+          <h2>{t.title}</h2>
+          <button type="button" aria-label={t.close} onClick={() => dialog.current.close()}>
+            <X aria-hidden="true" />
+          </button>
+        </div>
+        {open && <Guide key={lang} lang={lang} />}
+      </dialog>
     </div>
   );
 }

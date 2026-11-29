@@ -1,3 +1,4 @@
+import {ownerOrganizations,selectedOrganization} from '../../../lib/server/organization.mjs';
 import { redirect } from 'next/navigation';
 import Link from 'next/link';
 import PublicHeader from '../../public/header';
@@ -31,20 +32,7 @@ export default async function Audit({ searchParams }) {
   if (error || !user) redirect('/owner/login');
   const params = await searchParams;
 
-  const { data: memberships, error: mError } = await client
-    .from('owner_memberships').select('organization_id, role, active')
-    .eq('user_id', user.id).eq('active', true);
-  if (mError || !memberships || memberships.length === 0) redirect('/not-approved');
-
-  const orgIds = memberships.map((m) => m.organization_id);
-  const { data: orgs } = await client
-    .from('organizations').select('id, name, slug, status')
-    .in('id', orgIds);
-  if (!orgs || orgs.length === 0) redirect('/not-approved');
-  const requestedOrg = typeof params.org === 'string' ? params.org : null;
-  const selectedOrgId = requestedOrg && orgIds.includes(requestedOrg) && orgs.some((o) => o.id === requestedOrg)
-    ? requestedOrg
-    : (orgs.find((o) => o.status === 'active') ?? orgs[0]).id;
+  const orgs=await ownerOrganizations(client,user);const requestedOrg=params.org??null;const selectedOrgId=selectedOrganization(orgs,requestedOrg);if(!selectedOrgId)redirect('/not-approved');
   const selectedOrg = orgs.find((o) => o.id === selectedOrgId);
 
   const { data: entries, error: auditError } = await client

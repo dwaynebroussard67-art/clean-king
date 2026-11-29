@@ -1,14 +1,4 @@
-import EmployeeOnboardingClient from './employee-client';
-
+import Link from 'next/link';
 export const dynamic = 'force-dynamic';
-export const metadata = {
-  title: 'Crew onboarding',
-  robots: { index: false, follow: false },
-};
-
-export default async function EmployeeOnboardingPage({ searchParams }) {
-  const params = await searchParams;
-  const token = typeof params?.token === 'string' ? params.token : '';
-  const lang = params?.lang === 'es' ? 'es' : 'en';
-  return <EmployeeOnboardingClient token={token} initialLang={lang} />;
-}
+export const metadata = { title: 'Employee onboarding', robots: { index:false, follow:false } };
+export default function Page() { return <main className="public-main"><h1>Employee onboarding</h1><p>Ask your supervisor for a fresh private onboarding link. Do not send tax or banking details by email.</p><Link href="/">Back to home</Link></main>; }
