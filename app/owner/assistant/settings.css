@@ -29,3 +29,4 @@
 @media (prefers-reduced-motion: reduce) {
   .as-chat-shell * { transition: none; animation: none; scroll-behavior: auto; }
 }
+.bub-panel{max-width:52rem;margin-block:1rem}.bub-panel .public-form,.bub-panel fieldset{display:grid;gap:.9rem;margin:1rem 0}.bub-panel fieldset{min-width:0;border:1px solid #b8c7cb;border-radius:.5rem;padding:1rem}.bub-panel legend{font-weight:700}.bub-panel label:not(.consent){display:grid;gap:.3rem}.bub-panel .consent{display:flex;align-items:center;gap:.55rem}.bub-panel textarea{font:inherit;min-height:4rem}.bub-panel button[aria-pressed=true]{border-color:#203844;background:#deedf1}.bub-panel :is(button,select,input){max-width:100%}

@@ -94,7 +94,7 @@ test('store hides RPC/network diagnostics and rejects malformed response shapes'
   await assert.rejects(malformed.load(), { message: 'settings_store_failed' });
 });
 
-test('key rotation leaves only last-four status and directs owners to re-enter unreadable secrets', async () => {
+test('legacy key rotation exposes only last-four status; the active dashboard directs owners to re-enter unreadable secrets', async () => {
   const client = fakeClient();
   const original = createSettingsStore({ client, secretKey: key });
   await original.setSecret('custom', 'custom-key-rotation-1234');
@@ -104,7 +104,7 @@ test('key rotation leaves only last-four status and directs owners to re-enter u
   });
   assert.deepEqual((await rotated.secretStatus()).custom, { set: true, last4: '1234' });
   await assert.rejects(rotated.getSecretPlain('custom'), { message: 'secret_decrypt_failed' });
-  const page = await readFile(new URL('../app/owner/assistant/settings/page.js', import.meta.url), 'utf8');
+  const page = await readFile(new URL('../app/owner/assistant/owner-chat.js', import.meta.url), 'utf8');
   assert.match(page, /Stored key cannot be read; please re-enter it/);
-  assert.match(page, /change ASSISTANT_SECRET_KEY, then re-enter both provider keys/i);
+  assert.match(page, /key_unreadable/);
 });

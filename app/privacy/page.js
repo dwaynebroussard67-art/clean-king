@@ -48,6 +48,7 @@ export default async function Privacy({ searchParams }) {
         <Link href={es ? '/?lang=es' : '/'}>← {es ? 'Inicio' : 'Home'}</Link> ·{' '}
         <Link href={es ? '/privacy' : '/privacy?lang=es'}>{es ? 'English' : 'Español'}</Link>
         <h1>{es ? 'Privacidad y condiciones' : 'Privacy and terms'}</h1>
+        <section><h2>Bubbles</h2><p>{es ? 'La guía sin conexión responde en esta pestaña. En modo IA, al enviar, el proveedor recibe tu pregunta, mensajes recientes y la guía pública de la empresa. No envíes datos privados ni códigos. El chat público no accede a expedientes. La empresa no guarda transcripciones; el proveedor aplica su propia política de conservación.' : 'The offline guide answers in this tab. In AI mode, sending shares your question, recent messages and the public site guidance with the selected AI provider. Leave out private details and invitation codes. Public chat cannot read business records. The site does not store chat transcripts; the provider’s retention policy applies.'} <Link href={es?'/bubbles?lang=es':'/bubbles'}>{es?'Pregúntale a Bubbles':'Ask Bubbles'}</Link></p></section>
         {paragraphs.map(([h, p]) => (
           <section key={h}>
             <h2>{h}</h2>

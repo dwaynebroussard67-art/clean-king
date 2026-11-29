@@ -41,10 +41,10 @@ export default function IntakeForm({
   useEffect(() => {
     if (siteKey && !previewOnly) requestId.current = getRequestId(sessionStore(), kind, () => crypto.randomUUID());
     if (kind === 'application' && location.hash.startsWith('#ref=')) {
-      if (siteKey && !privateQuestions) setReferralCode(location.hash.slice(5));
+      if (siteKey && !previewOnly) setReferralCode(location.hash.slice(5,70));
       history.replaceState(null, '', location.pathname + location.search);
     }
-  }, [kind, siteKey, privateQuestions, previewOnly]);
+  }, [kind, siteKey, privateQuestions, previewOnly, referralsEnabled]);
   const renderWidget = useCallback(() => {
     if (!siteKey || !scriptReady || !container.current || !window.turnstile || widget.current !== null)
       return;
@@ -197,7 +197,7 @@ export default function IntakeForm({
           {kind === 'application'
             ? previewOnly ? t.previewApplication : siteKey ? t.applicationSub : t.offlineApplication
             : siteKey ? t.quoteSub : t.offlineQuote}
-          {kind === 'application' && !referralsEnabled && <> {t.noCode}</>}
+          {kind === 'application' && <> {t.noCode}</>}
         </p>
         {!siteKey && !previewOnly ? (
           kind === 'quote' && <div className="inline-notice">{t.disabled}</div>
@@ -356,6 +356,7 @@ export default function IntakeForm({
                     <h2 id="review-heading" tabIndex={-1} ref={reviewHeading}>
                       {t.reviewHeading}
                     </h2>
+                    {liveHiring && reviewData.referralCode && <p>{t.invitationIncluded}</p>}
                     <ApplicationSummary data={reviewData} lang={lang} demoFields={!privateQuestions} />
                     <button
                       type="button"

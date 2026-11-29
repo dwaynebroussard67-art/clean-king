@@ -36,7 +36,7 @@ test('confirmOnboardingItems calls RPC with optional field_keys', async () => {
 
   const count = await confirmOnboardingItems({ rpc, fieldKeys: ['business_dba', 'business_phone'] });
   assert.equal(count, 2);
-  assert.equal(calls[0].name, 'confirm_org_onboarding');
+  assert.equal(calls[0].name, 'confirm_my_org_onboarding');
   assert.deepEqual(calls[0].args.p_fields, ['business_dba', 'business_phone']);
 });
 

@@ -1,0 +1,121 @@
+.bub-guide {
+  font:
+    400 1rem/1.45 system-ui,
+    sans-serif;
+  color: #16283b;
+}
+.bub-launch {
+  position: fixed;
+  z-index: 31;
+  bottom: max(1rem, env(safe-area-inset-bottom));
+  right: 1rem;
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  border: 1px solid #fff8;
+  border-radius: 2rem;
+  background: #132e43;
+  color: white;
+  padding: 0.72rem 1rem;
+  box-shadow: 0 5px 20px #05223736;
+  cursor: pointer;
+  font-weight: 650;
+}
+.bub-guide dialog {
+  position: fixed;
+  inset: auto max(1rem, env(safe-area-inset-right)) max(1rem, env(safe-area-inset-bottom)) auto;
+  margin: 0;
+  width: min(25rem, calc(100vw - 2rem));
+  max-height: calc(100dvh - 2rem);
+  overflow: auto;
+  box-sizing: border-box;
+  border: 1px solid #c8d4d9;
+  background: #fff;
+  color: #182c3a;
+  border-radius: 1rem;
+  padding: 1.3rem;
+  box-shadow: 0 12px 44px #15283c30;
+}
+.bub-guide dialog::backdrop {
+  background: #13233370;
+}
+.bub-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+.bub-heading h2 {
+  margin: 0;
+  font: 700 1.25rem/1.3 system-ui;
+}
+.bub-heading button {
+  display: grid;
+  place-items: center;
+  min-height: 44px;
+  min-width: 44px;
+  background: #eef2f5;
+  color: #182c3a;
+  border: 0;
+  border-radius: 50%;
+  cursor: pointer;
+}
+.bub-mode {
+  display: inline-block;
+  color: #20453b;
+  background: #e4f2ea;
+  border-radius: 0.4rem;
+  padding: 0.22rem 0.6rem;
+  font-size: 0.84rem;
+}
+.bub-notice {
+  font-size: 0.9rem;
+  color: #374752;
+}
+.bub-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.55rem 1rem;
+}
+.bub-links a,
+.bub-owner,
+.bub-text {
+  color: #164765;
+  text-decoration: underline;
+  font-size: 0.91rem;
+}
+.bub-text {
+  border: 0;
+  background: none;
+  padding: 0;
+  cursor: pointer;
+  margin-top: 0.8rem;
+}
+.bub-owner {
+  display: block;
+  margin-top: 1rem;
+}
+.bub-log {
+  max-height: 32vh;
+  overflow: auto;
+  overflow-wrap: anywhere;
+}
+.bub-log section {
+  border-top: 1px solid #d0dadc;
+  margin-top: 0.8rem;
+  padding: 0.6rem 0;
+}
+.bub-log p {
+  white-space: pre-wrap;
+  margin: 0.25rem 0 0.65rem;
+}
+.bub-log b {
+  font-size: 0.83rem;
+}
+.bub-guide .public-form {
+  margin-top: 1rem;
+}
+.bub-guide :focus-visible {
+  outline: 3px solid #246686;
+  outline-offset: 2px;
+}

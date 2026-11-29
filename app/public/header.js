@@ -4,10 +4,11 @@ import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
 import { ArrowUpRight, Globe2, LockKeyhole, MapPin, Menu, X } from 'lucide-react';
 import { brand, publicPath } from '../../lib/brand.mjs';
+import BubblesWidget from './bubbles-widget';
 import BrandLockup from './brand-lockup';
 import { siteCopy } from './site-copy.mjs';
 
-export default function PublicHeader({ lang = 'en', current, onLanguageChange }) {
+export default function PublicHeader({ lang = 'en', current, onLanguageChange, showLanguageSwitch = true }) {
   const t = siteCopy[lang];
   const home = publicPath('/', lang);
   const [expanded, setExpanded] = useState(false);
@@ -31,13 +32,13 @@ export default function PublicHeader({ lang = 'en', current, onLanguageChange })
     ['home', t.home, home], ['services', t.services, `${home}#services`],
     ['people', t.people, `${home}#people`], ['apply', t.careers, publicPath('/apply', lang)],
   ];
-  return <header className="lcj-header" ref={header}>
+  return <><header className="lcj-header" ref={header}>
     <div className="lcj-utility"><div className="lcj-wrap lcj-utility-inner">
       <span className="lcj-location"><MapPin size={13} aria-hidden="true" />{t.location}<i aria-hidden="true" /><span>{t.category}</span></span>
       <div className="lcj-utility-links">
-        {(current === 'home' || onLanguageChange) && (onLanguageChange
+        {showLanguageSwitch && (onLanguageChange
           ? <button type="button" onClick={() => onLanguageChange(nextLang)} lang={nextLang}><Globe2 size={13} aria-hidden="true" />{switchLabel}</button>
-          : <Link href={publicPath('/', nextLang)} lang={nextLang}><Globe2 size={13} aria-hidden="true" />{switchLabel}</Link>)}
+          : <Link href={publicPath(current === 'bubbles' ? '/bubbles' : '/', nextLang)} lang={nextLang}><Globe2 size={13} aria-hidden="true" />{switchLabel}</Link>)}
         <Link href="/owner" prefetch={false}><LockKeyhole size={12} aria-hidden="true" />{t.signIn}</Link>
       </div>
     </div></div>
@@ -55,5 +56,5 @@ export default function PublicHeader({ lang = 'en', current, onLanguageChange })
         <Link className="lcj-button lcj-button-navy lcj-header-quote" href={publicPath('/quote', lang)}>{t.quote}<ArrowUpRight size={17} aria-hidden="true" /></Link>
       </div>
     </div>
-  </header>;
+  </header>{['home','apply','quote'].includes(current) && <BubblesWidget lang={lang}/>}</>;
 }

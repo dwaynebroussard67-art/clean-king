@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { emailLoginEnabled, intakeConfigFrom } from '../lib/auth-config.mjs';
 const env = {
-  NODE_ENV: 'production',
+  NODE_ENV: 'production', OPERATIONS_LIVE_ENABLED:'true',
   APP_ORIGIN: 'https://lcj.example.test',
   OWNER_EMAIL_LINK_ENABLED: 'true',
   INTAKE_ENABLED: 'true',
@@ -13,6 +13,8 @@ const env = {
   TURNSTILE_SECRET_KEY: 'secret',
 };
 test('both operational switches require complete config and a canonical origin', () => {
+  assert.equal(emailLoginEnabled({...env,OPERATIONS_LIVE_ENABLED:''}),false);
+  assert.equal(intakeConfigFrom({...env,OPERATIONS_LIVE_ENABLED:''}),null);
   assert.ok(emailLoginEnabled(env));
   assert.ok(intakeConfigFrom(env));
   for (const origin of [

@@ -1,7 +1,7 @@
 import { headers } from 'next/headers';
 import IntakePage from '../public/intake-page';
 import { intakeConfig, referralsEnabled } from '../../lib/server/supabase';
-import { hiringAdminClient } from '../../lib/server/hiring-client';
+import { hiringAdminClient, hiringReferralsOpen } from '../../lib/server/hiring-client';
 import { hiringIntakeConfig, privateHiringSelected } from '../../lib/hiring-config.mjs';
 import { arenaPreviewEnabled } from '../../lib/preview-gate.mjs';
 
@@ -21,7 +21,7 @@ export default async function Apply({ searchParams }) {
     try {
       const { data, error } = await hiringAdminClient(config).rpc('hiring_is_open', { p_origin: config.origin });
       if (!error && data === true) return <IntakePage key={lang} kind="application" initialLang={lang}
-        liveHiring siteKey={config.siteKey} hiringContact={config.contact} />;
+        liveHiring referralsEnabled={await hiringReferralsOpen(config)} siteKey={config.siteKey} hiringContact={config.contact} />;
     } catch { /* No approved inbox, no real form. Never substitute the shared application flow. */ }
   }
   return <IntakePage key={lang} kind="application" initialLang={lang} siteKey={null} />;

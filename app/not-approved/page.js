@@ -2,18 +2,19 @@ import PublicHeader from '../public/header';
 import { signOut } from '../owner/actions';
 
 export const dynamic = 'force-dynamic';
+export const metadata = { title: 'Access not approved', robots: { index: false, follow: false } };
 
 export default function NotApprovedPage() {
   return (
     <div className="public-page">
-      <PublicHeader />
+      <PublicHeader showLanguageSwitch={false} />
       <main className="public-main">
         <div className="public-card">
-          <div className="mini-label">ACCOUNT ACCESS / ACCESO A LA CUENTA</div>
-          <h1>Access is not approved. / El acceso no está aprobado.</h1>
-          <p className="public-intro">This account is not an approved owner account or an active employee account. Contact the business owner if you believe this is an error. / Esta cuenta no está aprobada como cuenta del propietario ni como cuenta activa de empleado. Contacta al propietario del negocio si crees que esto es un error.</p>
+          <div className="mini-label">ACCOUNT ACCESS</div>
+          <h1>Access is not approved.</h1>
+          <p className="public-intro">This account is not an approved owner account or an active employee account. Contact the business owner if you believe this is an error.</p>
           <form action={signOut}>
-            <button className="btn light" type="submit">Sign out / Cerrar sesión</button>
+            <button className="btn light" type="submit">Sign out</button>
           </form>
         </div>
       </main>

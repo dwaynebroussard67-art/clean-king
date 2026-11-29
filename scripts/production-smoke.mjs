@@ -4,7 +4,7 @@ import { once } from 'node:events';
 import { createServer } from 'node:net';
 import assert from 'node:assert/strict';
 const settings = {
-  NODE_ENV: 'production',
+  NODE_ENV: 'production', OPERATIONS_LIVE_ENABLED:'true',
   VERCEL_ENV: 'production',
   APP_ORIGIN: 'https://synthetic.example',
   DEMO_WORKSPACE_ENABLED: 'true',
@@ -103,6 +103,9 @@ async function smoke(enabled, partialHiring = false) {
         assert.equal((await get(p)).status, 401);
       assert.equal((await get('/api/owner/onboarding/reveal', post)).status, 401);
       assert.equal((await get('/api/owner/assistant', post)).status, 503);
+      assert.deepEqual(await (await get('/api/bubbles/status')).json(),{live:false});
+      assert.equal((await get('/api/bubbles',post)).status,503);
+      assert.match(await (await get('/owner/assistant')).text(),/Owner connection not configured here/);
     }
   } finally {
     child.kill('SIGTERM');

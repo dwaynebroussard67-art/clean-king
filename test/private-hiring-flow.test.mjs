@@ -1,39 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFile, readdir } from 'node:fs/promises';
 import { randomUUID } from 'node:crypto';
 import { PGlite } from '@electric-sql/pglite';
 import { createHiringHandler } from '../lib/server/hiring-handler.mjs';
 
-// Real local SQL, roles, grants and handler. Only hosted Auth and Turnstile are simulated.
-const owner=randomUUID(), other=randomUUID(), org=randomUUID(), otherOrg=randomUUID(), factor=randomUUID(), session=randomUUID();
-const host='careers.example.test', origin=`https://${host}`, second='https://other.example.test';
-async function setup(db) {
-  await db.exec(`create role anon; create role authenticated; create role service_role bypassrls;
-    alter default privileges in schema public grant all on tables to anon, authenticated, service_role;
-    alter default privileges grant execute on functions to anon, authenticated, service_role;
-    create schema auth;
-    create table auth.users(id uuid primary key, email_confirmed_at timestamptz default now(), deleted_at timestamptz, banned_until timestamptz);
-    create table auth.mfa_factors(id uuid primary key, user_id uuid, factor_type text, status text);
-    create table auth.sessions(id uuid primary key, user_id uuid, aal text, factor_id uuid, not_after timestamptz);
-    create table auth.mfa_amr_claims(session_id uuid, authentication_method text, updated_at timestamptz);
-    create function auth.jwt() returns jsonb language sql stable as $$ select nullif(current_setting('request.jwt.claims',true),'')::jsonb $$;
-    create function auth.uid() returns uuid language sql stable as $$ select (auth.jwt()->>'sub')::uuid $$;
-    grant usage on schema auth to anon, authenticated;`);
-  const root=new URL('../supabase/migrations/',import.meta.url);
-  for(const name of (await readdir(root)).filter(f=>f.endsWith('.sql')).sort()) await db.exec((await readFile(new URL(name,root),'utf8')).replace('create extension if not exists pgcrypto;',''));
-  await db.query('insert into auth.users(id) values ($1),($2)',[owner,other]);
-  await db.query("insert into public.organizations(id,name,slug,owner_id,origin) values ($1,'Example','example',$2,$3),($4,'Other','other',$5,$6)",[org,owner,origin,otherOrg,other,second]);
-  await db.query('insert into lcj_hiring.sites(organization_id,reviewer_id) values ($1,$2),($3,$4)',[org,owner,otherOrg,other]);
-  await db.query("insert into auth.mfa_factors values ($1,$2,'webauthn','verified')",[factor,owner]);
-  await db.query("insert into auth.sessions values ($1,$2,'aal2',$3,null)",[session,owner,factor]);
-  await db.query("insert into auth.mfa_amr_claims values ($1,'mfa/webauthn',now())",[session]);
-}
-async function as(db, role, sub=null, aal='aal2', id=session) {
-  await db.exec('reset role');
-  await db.query("select set_config('request.jwt.claims',$1,false)",[JSON.stringify({sub,aal,session_id:id})]);
-  await db.exec(`set role ${role}`);
-}
+import {owner,other,org,otherOrg,factor,session,host,origin,second,setup,as} from '../scripts/fixtures/private-site-db.mjs';
 
 test('verified bilingual HTTP submission → durable private inbox; no other workflow or recipient', async () => {
   const db=new PGlite();
@@ -106,4 +77,32 @@ test('readiness rejects wrong, expired, ambiguous, inactive or unreviewable bind
     await as(db,'service_role'); const args=[origin,randomUUID(),'c'.repeat(64),'en',JSON.stringify({...minimal,phone:'2255550199'})];
     assert.equal((await db.query('select public.submit_hiring_application($1,$2,$3,$4,$5) as r',args)).rows[0].r,'limited');
   } finally { await db.close(); }
+});
+
+test('Andy employee-only invitations: optional, single-use, tenant-bound and credited with the successful application',async()=>{
+  const db=new PGlite();try{
+    await setup(db);const employee=randomUUID(),stranger=randomUUID();
+    await db.query('insert into auth.users(id) values($1),($2)',[employee,stranger]);
+    await db.query('insert into public.employee_memberships(user_id,organization_id) values($1,$3),($2,$4)',[employee,stranger,org,otherOrg]);
+    await db.query('update lcj_hiring.sites set approved_factor_id=$1,approved_at=now(),applications_open=true where organization_id=$2',[factor,org]);
+    const q=async(sql,args)=>Object.values((await db.query(sql,args)).rows[0]||{})[0];
+    const issue=hash=>q('select public.hiring_employee_invite($1,$2)',[origin,hash]);
+    const list=()=>q('select public.hiring_my_invitations($1)',[origin]);
+    const hash='b'.repeat(64),reqId=randomUUID(),app={firstName:'Test',area:'Town',phone:'2255550101',shifts:['days'],languages:['en'],transportation:'yes'};
+    const submit=(id,codeHash,digest='d'.repeat(64),object=app)=>q('select public.submit_referred_hiring_application($1,$2,$3,$4,$5,$6)',[origin,id,digest,'en',object,codeHash]);
+    await as(db,'authenticated',employee);assert.equal(await issue(hash),null);assert.equal(await list(),null);
+    await db.exec('reset role');await db.query('update lcj_hiring.sites set referrals_open=true where organization_id=$1',[org]);
+    await as(db,'authenticated',stranger);assert.equal(await issue(hash),null);await as(db,'anon');await assert.rejects(issue(hash),/permission denied/);
+    await as(db,'authenticated',employee);const first=await issue(hash);assert.ok(first.id);assert.equal((await list()).length,1);await assert.rejects(submit(reqId,hash),/permission denied/);await assert.rejects(db.query('select * from lcj_hiring.applications'),/permission denied/);
+    await as(db,'authenticated',stranger);assert.equal(await q('select public.hiring_revoke_invite($1)',[first.id]),false);
+    await as(db,'service_role');assert.equal(await submit(reqId,'a'.repeat(64)),'invalid_referral');assert.equal(await submit(reqId,hash,'d'.repeat(64),{...app,phone:'short'}),'invalid');assert.equal(await submit(reqId,hash),'inserted');assert.equal(await submit(reqId,hash),'duplicate');assert.equal(await submit(reqId,hash,'e'.repeat(64)),'conflict');assert.equal(await submit(randomUUID(),hash),'invalid_referral');
+    await as(db,'authenticated',owner);const row=(await db.query('select * from public.read_hiring_applications($1)',[origin])).rows[0];assert.equal(row.details.referringEmployee,employee);assert.ok(!JSON.stringify(row).includes(hash));
+    await as(db,'authenticated',employee);assert.deepEqual(await list(),[]);const code2='2'.repeat(64),otherInvite=await issue(code2);assert.equal(await q('select public.hiring_revoke_invite($1)',[otherInvite.id]),true);await as(db,'service_role');assert.equal(await submit(randomUUID(),code2),'invalid_referral');
+    await as(db,'authenticated',employee);const code3='3'.repeat(64);await issue(code3);
+    for(let n=4;n<=10;n++)assert.ok(await issue(n.toString(16).repeat(64)));assert.equal(await issue('c'.repeat(64)),null);
+    for(const change of ["update lcj_hiring.invitations set expires_at=now()",'update public.employee_memberships set active=false','update lcj_hiring.sites set referrals_open=false']){
+      await db.exec('reset role; begin; '+change);await as(db,'service_role');assert.equal(await submit(randomUUID(),code3),'invalid_referral');await db.exec('rollback');}
+    await as(db,'service_role');assert.equal(await q('select public.submit_hiring_application($1,$2,$3,$4,$5)',[origin,randomUUID(),'e'.repeat(64),'en',app]),'inserted');
+    await db.exec('reset role');assert.equal(await q('select count(*)::int from lcj_hiring.applications'),2);assert.equal(await q('select count(*)::int from public.applicants'),0);
+  }finally{await db.close();}
 });

@@ -54,6 +54,8 @@ export const config = {
     '/crew/:path*',
     '/api/owner/:path*',
     '/api/crew/:path*',
+    '/onboarding/:path*',
+    '/api/onboarding/:path*',
     '/s/:path*',
     '/pitch/:path*',
     '/meta-ai/:path*',

@@ -118,7 +118,7 @@ test('camera detector stops after decoding; declining location does not prevent 
 
 test('approved test employee can find referrals after crew sign-in and share a one-use application link', async ({ page }) => {
   await page.goto('/crew/referrals');
-  await page.getByRole('link', {name:'Sign in / Iniciar sesión'}).click();
+  await page.getByRole('link', {name:'Sign in',exact:true}).click();
   await expect(page).toHaveURL(/\/crew\/login$/);
   await signIn(page, 'worker');
   await page.getByRole('link', {name:/Employee referrals/}).click();

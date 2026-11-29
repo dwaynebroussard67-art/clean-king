@@ -15,7 +15,7 @@ export default async function CrewScan() {
     <main className="public-main">
       <div className="public-card">
         <ScannerClient pending={!!v && v.exp >= seconds()} />
-        {referralsEnabled() && <p><Link href="/crew/referrals">Employee referrals / Referencias de empleados</Link></p>}
+        {(referralsEnabled() || process.env.HIRING_REFERRALS_ENABLED==='true') && <p><Link href="/crew/referrals">Employee referrals / Referencias de empleados</Link></p>}
         <form action={signOut}>
           <button className="btn light">Sign out / Salir</button>
         </form>

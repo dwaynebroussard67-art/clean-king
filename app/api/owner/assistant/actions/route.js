@@ -1,44 +1,35 @@
-import { getAuthorizedAssistantContext } from '../../../../../lib/server/owner-assistant-access';
-import { adminRpc } from '../../../../../lib/server/access';
-import { json, error, readBody, sameOrigin } from '../../../../../lib/server/http.mjs';
+import { bubblesBinding, bubblesOwner, bubblesRpc } from '../../../../../lib/server/bubbles-routes';
+import { ownerLoginEnabled } from '../../../../../lib/server/supabase';
+import { json, error, readBody } from '../../../../../lib/server/http.mjs';
 import { executeBubblesAction, BUBBLES_ACTIONS } from '../../../../../lib/server/bubbles-actions.mjs';
-export const dynamic = 'force-dynamic';
-async function handle(req) {
-  if (process.env.OWNER_ASSISTANT_ENABLED !== 'true') return error('not_configured', 503);
-  if (req.method === 'POST' && !sameOrigin(req)) return error('origin', 403);
+// Manual controls only. Neither model endpoint dispatches actions or receives these results.
+export async function POST(req) {
+  const cfg = bubblesBinding(req.headers.get('host'));
+  if (!cfg || !ownerLoginEnabled()) return error('disabled', 503);
+  if (req.headers.get('origin') !== cfg.origin) return error('origin', 403);
   try {
-    const a = await getAuthorizedAssistantContext(req.headers.get('x-lcj-organization'));
-    if (!a) return error('sign_in', 401);
-    if (!(await a.store.load()).settings.enabled) return error('disabled', 503);
+    const a = await bubblesOwner(req, cfg);
+    if (!a?.id) return error('not_authorized', 403);
+    const settings = await bubblesRpc('bubbles_admin_settings', { p_origin: cfg.origin, p_actor: a.id });
+    if (settings?.ownerOn !== true) return error('disabled', 503);
     let b;
     try {
-      b =
-        req.method === 'POST'
-          ? await readBody(req)
-          : { action: new URL(req.url).searchParams.get('action') || 'get_briefing' };
+      b = await readBody(req, 4096);
     } catch {
       return error('invalid_request', 400);
     }
-    if (
-      !BUBBLES_ACTIONS.includes(b.action) ||
-      (req.method === 'GET' &&
-        !['get_briefing', 'recall_memories'].includes(b.action) &&
-        !b.action.startsWith('list_'))
-    )
-      return error('invalid_action', 400);
-    const result = await executeBubblesAction({
+    if (!BUBBLES_ACTIONS.includes(b.action)) return error('invalid_action', 400);
+    const read = ['get_briefing', 'recall_memories'].includes(b.action) || b.action.startsWith('list_');
+    if (!read && b.confirmed !== true) return error('confirmation_required', 400);
+    const r = await executeBubblesAction({
       session: a.client,
-      user: a.user,
+      user: { id: a.id },
       organizationId: a.org,
       action: b.action,
       payload: b.payload ?? {},
-      rpc: adminRpc(),
     });
-    // Existing business triggers audit changes. Do not copy prompts, values or responses to an audit log.
-    return json(result, result.ok ? 200 : 400);
+    return json(r, r.ok ? 200 : 400);
   } catch {
     return error('unavailable', 503);
   }
 }
-export const GET = handle;
-export const POST = handle;
