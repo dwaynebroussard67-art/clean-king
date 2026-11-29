@@ -35,7 +35,7 @@ export default async function Referrals() {
   if (!client) {
     return <MessageCard title="Employee referrals / Referencias de empleados">
       <p>Sign in with your employee account to continue. / Inicia sesión con tu cuenta de empleado para continuar.</p>
-      <Link href="/owner/login">Sign in / Iniciar sesión</Link>
+      <Link href="/crew/login">Sign in / Iniciar sesión</Link>
     </MessageCard>;
   }
 
@@ -49,7 +49,7 @@ export default async function Referrals() {
   if (!user) {
     return <MessageCard title="Employee referrals / Referencias de empleados">
       <p>Sign in with your employee account to continue. / Inicia sesión con tu cuenta de empleado para continuar.</p>
-      <Link href="/owner/login">Sign in / Iniciar sesión</Link>
+      <Link href="/crew/login">Sign in / Iniciar sesión</Link>
     </MessageCard>;
   }
 

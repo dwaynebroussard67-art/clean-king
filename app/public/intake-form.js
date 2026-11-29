@@ -19,6 +19,7 @@ export default function IntakeForm({
   lang = 'en',
   referralsEnabled = false,
   liveHiring = false,
+  previewOnly = false,
   hiringContact,
 }) {
   const t = copy[lang],
@@ -33,16 +34,17 @@ export default function IntakeForm({
     reviewHeading = useRef(null),
     formRef = useRef(null),
     sendLock = useRef(false);
+  const privateQuestions = liveHiring || previewOnly;
   useEffect(() => {
     if (reviewData) reviewHeading.current?.focus();
   }, [reviewData]);
   useEffect(() => {
-    requestId.current = getRequestId(sessionStore(), kind, () => crypto.randomUUID());
+    if (siteKey && !previewOnly) requestId.current = getRequestId(sessionStore(), kind, () => crypto.randomUUID());
     if (kind === 'application' && location.hash.startsWith('#ref=')) {
-      if (!liveHiring) setReferralCode(location.hash.slice(5));
+      if (siteKey && !privateQuestions) setReferralCode(location.hash.slice(5));
       history.replaceState(null, '', location.pathname + location.search);
     }
-  }, [kind, liveHiring]);
+  }, [kind, siteKey, privateQuestions, previewOnly]);
   const renderWidget = useCallback(() => {
     if (!siteKey || !scriptReady || !container.current || !window.turnstile || widget.current !== null)
       return;
@@ -119,6 +121,8 @@ export default function IntakeForm({
       setState('idle');
       return;
     }
+    // A preview ends at review. Never verify, send, persist answers, or issue a receipt.
+    if (previewOnly || !siteKey) return;
     if (!token) {
       setState('verification');
       return;
@@ -186,32 +190,17 @@ export default function IntakeForm({
       <div className="public-card">
         <a href={lang === "es" ? "/privacy?lang=es" : "/privacy"}>{lang === "es" ? "Privacidad y condiciones" : "Privacy and terms"}</a>
         <div className="mini-label">
-          {kind === 'application' ? 'APPLICATION / SOLICITUD' : 'QUOTE / COTIZACIÓN'}
+          {kind === 'application' ? t.applicationKicker : t.quoteKicker}
         </div>
         <h1>{kind === 'application' ? t.application : t.quote}</h1>
         <p className="public-intro">
           {kind === 'application'
-            ? siteKey
-              ? t.applicationSub
-              : t.offlineApplication
-            : siteKey
-              ? t.quoteSub
-              : t.offlineQuote}
+            ? previewOnly ? t.previewApplication : siteKey ? t.applicationSub : t.offlineApplication
+            : siteKey ? t.quoteSub : t.offlineQuote}
+          {kind === 'application' && !referralsEnabled && <> {t.noCode}</>}
         </p>
-        {!siteKey ? (
-          <div className="inline-notice">
-            {kind === 'application' ? (
-              lang === 'es' ? (
-                'El formulario está cerrado.'
-              ) : (
-                'The application form is closed.'
-              )
-            ) : (
-              <>
-                {t.disabled}
-              </>
-            )}
-          </div>
+        {!siteKey && !previewOnly ? (
+          kind === 'quote' && <div className="inline-notice">{t.disabled}</div>
         ) : state === 'success' ? (
           <div className="intake-success" role="status">
             ✓ {kind === 'application' ? t.successApp : t.successQuote}
@@ -224,7 +213,9 @@ export default function IntakeForm({
             )}
           </div>
         ) : (
-          <form className="public-form" ref={formRef} onSubmit={submit}>
+          <form className="public-form" ref={formRef} onSubmit={submit}
+            method={previewOnly ? 'dialog' : 'post'}
+            action={previewOnly ? undefined : liveHiring ? '/api/hiring/apply' : '/api/intake'}>
             {liveHiring && <HiringNotice lang={lang} contact={hiringContact} />}
             <p className="form-note">
               {t.required}
@@ -259,16 +250,18 @@ export default function IntakeForm({
                           spellCheck={false}
                         />
                       </label>
-                      <p className="form-note">{t.referralHelp}</p>
+                      <p className="form-note">{t.referralHelp}{' '}
+                        <a href={lang === 'es' ? '/crew/referrals?lang=es' : '/crew/referrals'}>{t.employeeInvitations}</a>
+                      </p>
                     </>
                   )}
                   <label>
                     {t.firstName}
-                    <input name="firstName" required maxLength={80} autoComplete="given-name" />
+                    <input name="firstName" required maxLength={80} autoComplete={previewOnly ? 'off' : 'given-name'} />
                   </label>
                   <label>
                     {t.phone}
-                    <input name="phone" type="tel" required maxLength={25} autoComplete="tel" />
+                    <input name="phone" type="tel" required maxLength={25} autoComplete={previewOnly ? 'off' : 'tel'} />
                   </label>
                   <label>
                     {t.area}
@@ -308,7 +301,7 @@ export default function IntakeForm({
                       </label>
                     </div>
                   </fieldset>
-                  {!liveHiring && (
+                  {!privateQuestions && (
                     <label>
                       {t.referrer}
                       <input name="referrer" maxLength={100} />
@@ -348,7 +341,7 @@ export default function IntakeForm({
                       </label>
                     ))}
                   </div>
-                  {!liveHiring && (
+                  {!privateQuestions && (
                     <>
                       <label className="consent">
                         <input type="checkbox" name="smsConsent" />
@@ -363,7 +356,7 @@ export default function IntakeForm({
                     <h2 id="review-heading" tabIndex={-1} ref={reviewHeading}>
                       {t.reviewHeading}
                     </h2>
-                    <ApplicationSummary data={reviewData} lang={lang} demoFields={!liveHiring} />
+                    <ApplicationSummary data={reviewData} lang={lang} demoFields={!privateQuestions} />
                     <button
                       type="button"
                       className="btn light"
@@ -469,7 +462,7 @@ export default function IntakeForm({
                 </button>
               </>
             )}
-            <button className="btn dark public-submit" disabled={state === 'sending' || state === 'conflict'}>
+            {!(previewOnly && reviewData) && <button className="btn dark public-submit" disabled={state === 'sending' || state === 'conflict'}>
               {state === 'sending'
                 ? t.sending
                 : kind === 'application'
@@ -477,7 +470,7 @@ export default function IntakeForm({
                     ? t.sendApplication
                     : t.reviewApplication
                   : t.sendQuote}
-            </button>
+            </button>}
           </form>
         )}
       </div>

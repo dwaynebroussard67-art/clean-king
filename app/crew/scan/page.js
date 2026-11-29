@@ -1,4 +1,6 @@
 import { redirect } from 'next/navigation';
+import Link from 'next/link';
+import { referralsEnabled } from '../../../lib/server/supabase';
 import { cookies } from 'next/headers';
 import { workerAccess } from '../../../lib/server/access';
 import { unpack, seconds } from '../../../lib/server/session-window.mjs';
@@ -13,6 +15,7 @@ export default async function CrewScan() {
     <main className="public-main">
       <div className="public-card">
         <ScannerClient pending={!!v && v.exp >= seconds()} />
+        {referralsEnabled() && <p><Link href="/crew/referrals">Employee referrals / Referencias de empleados</Link></p>}
         <form action={signOut}>
           <button className="btn light">Sign out / Salir</button>
         </form>

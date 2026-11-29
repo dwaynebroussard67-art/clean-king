@@ -3,9 +3,8 @@
 // framing, plugins, and cross-origin form posts. Everything else is denied by default.
 // Embedding is opt-in, for an unconfigured local development preview only.
 // A deployed/configured app retains its anti-framing policy.
-const development = process.env.NODE_ENV === 'development';
-const arenaPreview = development && process.env.LCJ_ARENA_PREVIEW === '1'
-  && !process.env.NEXT_PUBLIC_SUPABASE_URL && !process.env.SUPABASE_SERVICE_ROLE_KEY;
+import { arenaPreviewEnabled } from './lib/preview-gate.mjs';
+const arenaPreview = arenaPreviewEnabled(process.env);
 const securityHeaders = [
   {
     key: 'Content-Security-Policy',

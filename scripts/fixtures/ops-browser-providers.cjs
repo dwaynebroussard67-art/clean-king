@@ -59,6 +59,11 @@ globalThis.fetch = async (input, init) => {
   )
     return json(issue(b.auth_code === 'fixture-worker' ? worker : owner));
   if (path === '/auth/v1/user') return u ? json(u) : json({}, 401);
+  if (u?.id === worker && path === '/rest/v1/rpc/employee_referral_totals') return json([{ created:0, submitted:0 }]);
+  if (u?.id === worker && path === '/rest/v1/rpc/my_referral_invitations') return json([]);
+  if (path === '/rest/v1/rpc/create_employee_invitation' && req.headers.get('apikey') === 'synthetic-service-key' &&
+    b.p_organization_id === org && b.p_employee_id === worker && /^[a-f0-9]{64}$/.test(b.p_hash))
+    return json(new Date(Date.now() + 7*86400_000).toISOString());
   if (path === '/rest/v1/rpc/rate_limit_hit') return json(true);
   if (path === '/rest/v1/owner_memberships' && u)
     return json(

@@ -1,6 +1,11 @@
 export const intakeCopy = {
   en: {
     language: 'Español',
+    applicationKicker: 'CREW APPLICATION',
+    quoteKicker: 'COMMERCIAL QUOTE',
+    previewApplication: 'Preview only. Try the application with fictional details and review your answers. Nothing is sent to LCJ.',
+    noCode: 'You do not need an employee referral code to apply.',
+    employeeInvitations: 'Employee referrals',
     application: 'Join the crew.',
     applicationSub: 'Tell us a little about yourself. Your application goes to the owner for review.',
     quote: 'Let’s talk about your space.',
@@ -60,7 +65,7 @@ export const intakeCopy = {
     exploreExamples: 'Explore the example workspace',
     back: 'Back to workspace',
     referralCode: 'Invitation code (optional)',
-    referralHelp: 'A referral code credits a team member. It does not access your personal information.',
+    referralHelp: 'Leave this blank if you were not referred. Approved employees can sign in to Employee referrals, choose Create invitation, then privately share the one-use link or code.',
     referralInvalid:
       'This invitation is invalid, expired or already used. Check the code or remove it to apply without a referral.',
     referralUnavailable:
@@ -88,6 +93,11 @@ export const intakeCopy = {
   },
   es: {
     language: 'English',
+    applicationKicker: 'SOLICITUD DE EMPLEO',
+    quoteKicker: 'SOLICITUD DE COTIZACIÓN',
+    previewApplication: 'Vista previa. Usa datos ficticios para probar la solicitud y revisar tus respuestas. No se envía nada a LCJ.',
+    noCode: 'No necesitas un código de recomendación de un empleado para solicitar empleo.',
+    employeeInvitations: 'Referencias de empleados',
     application: 'Únete al equipo.',
     applicationSub: 'Cuéntanos un poco sobre ti. Tu solicitud irá al dueño para revisión.',
     quote: 'Hablemos de tu espacio.',
@@ -147,7 +157,7 @@ export const intakeCopy = {
     exploreExamples: 'Explorar el espacio de ejemplo',
     back: 'Volver al espacio',
     referralCode: 'Código de invitación (opcional)',
-    referralHelp: 'El código reconoce a un miembro del equipo. No accede a tu información personal.',
+    referralHelp: 'Si nadie te recomendó, deja este campo en blanco. Los empleados autorizados pueden iniciar sesión en Referencias de empleados, elegir Crear invitación y compartir el enlace o código de un solo uso en privado.',
     referralInvalid:
       'Esta invitación no es válida, venció o ya se usó. Revisa el código o elimínalo para solicitar sin referencia.',
     referralUnavailable:

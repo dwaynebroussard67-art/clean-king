@@ -19,6 +19,8 @@ test('production Careers → Spanish review → receipt, without opening quotes 
   const posts=[]; page.on('request',r=>{if(r.method()==='POST' && r.url().startsWith(origin+'/api/')) posts.push(r.url());});
   await page.goto('/?lang=es'); await page.getByRole('link',{name:'Solicitud de empleo',exact:true}).click();
   await expect(page.getByText('Antes de enviar tu solicitud')).toBeVisible();
+  await expect(page.getByText('No necesitas un código de recomendación de un empleado para solicitar empleo.')).toBeVisible();
+  expect(await page.content()).not.toMatch(/fixture-hiring-service|fixture-ops-service|separate-ops-fixture/);
   await page.getByText('Privacidad y contacto',{exact:true}).click();
   await expect(page.getByRole('link',{name:'careers@example.test'})).toHaveAttribute('href','mailto:careers@example.test');
   await expect(page.getByText(/solo datos ficticios/)).toHaveCount(0);
@@ -38,6 +40,7 @@ test('production Careers → Spanish review → receipt, without opening quotes 
 test('production owner access opens only the hiring desk; an unapproved password cannot read applications', async ({page, request}) => {
   const providerCalls=[];
   await page.route('https://lcj-browser-fixture.supabase.co/**',route=>{
+    expect(route.request().headers().apikey).toBe('sb_publishable_hiring');
     providerCalls.push(new URL(route.request().url()).pathname);
     return route.fulfill({status:400,contentType:'application/json',body:JSON.stringify({error:'invalid_grant',error_description:'Invalid login credentials'})});
   });

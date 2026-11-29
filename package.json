@@ -10,6 +10,7 @@
     "test:e2e": "playwright test",
     "test:production": "node scripts/production-smoke.mjs",
     "audit:secrets": "node scripts/secret-scan.mjs",
+    "test:careers-preview": "playwright test -c playwright.careers-preview.config.mjs",
     "test:hiring-ui": "playwright test -c playwright.hiring.config.mjs"
   },
   "dependencies": {
